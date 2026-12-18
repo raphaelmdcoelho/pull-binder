@@ -1,7 +1,7 @@
 # Push to main: semantic-release decides from the Conventional Commits whether there is something
 # to release. If there is, it tags vX.Y.Z and publishes the GitHub Release, then (in this same
-# workflow, because tags created with GITHUB_TOKEN do not trigger other workflows) applies new
-# database migrations after a manual approval and deploys that tag to Cloudflare Pages.
+# workflow, because tags created with GITHUB_TOKEN do not trigger other workflows) builds the Docker
+# image for that tag, pushes it to ghcr.io and restarts the app on the VPS.
 # A push with no releasable commit (docs, chore, ci, test, ...) ends after the first job:
 # nothing is tagged and nothing is deployed.
 name: Release
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       redeploy:
-        description: Skip semantic-release and deploy the latest tag again (e.g. after fixing a Cloudflare secret)
+        description: Skip semantic-release and deploy the latest tag again (e.g. after fixing a VPS secret)
         type: boolean
         default: false
 
@@ -33,7 +33,6 @@ jobs:
     outputs:
       published: ${{ steps.result.outputs.published }}
       version: ${{ steps.result.outputs.version }}
-      migrations: ${{ steps.result.outputs.migrations }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -61,7 +60,6 @@ jobs:
             tag=$(git describe --tags --abbrev=0 --match 'v*')
             echo "published=true" >> "$GITHUB_OUTPUT"
             echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
-            echo "migrations=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$PUBLISHED" != "true" ]; then
@@ -71,85 +69,57 @@ jobs:
           fi
           echo "published=true" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          # Does this release add or change files under supabase/migrations since the previous tag?
-          # The first release has no previous tag: treat it as having migrations (the approval is
-          # cheap and `db push` is a no-op when the hosted history already matches).
-          previous=$(git describe --tags --abbrev=0 --match 'v*' "v$VERSION^" 2>/dev/null || true)
-          if [ -z "$previous" ]; then
-            migrations=true
-          elif [ -n "$(git diff --name-only --diff-filter=ACMR "$previous" "v$VERSION" -- supabase/migrations)" ]; then
-            migrations=true
-          else
-            migrations=false
-          fi
-          echo "migrations=$migrations" >> "$GITHUB_OUTPUT"
-          echo "::notice title=Released v$VERSION::migrations=$migrations (previous tag: ${previous:-none})"
-
-  migrate:
-    name: Apply database migrations
-    needs: release
-    if: needs.release.outputs.published == 'true' && needs.release.outputs.migrations == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # Required reviewers on this environment are the approval gate.
-    environment: production-db
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: v${{ needs.release.outputs.version }}
-      - uses: supabase/setup-cli@v1
-        with:
-          version: 2.121.0
-      - name: Check configuration
-        run: |
-          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF; do
-            if [ -z "${!name}" ]; then echo "::error title=Missing configuration::$name is not set"; exit 1; fi
-          done
-      - name: Link the project
-        run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
-      - name: Show local and remote migration history
-        run: supabase migration list
-      - name: Dry run
-        run: |
-          if ! supabase db push --dry-run; then
-            echo "::error title=Migration history mismatch::The hosted history and supabase/migrations disagree. See 'One-time migration history alignment' in docs/implementation-plan.md."
-            exit 1
-          fi
-      - name: Apply pending migrations
-        run: supabase db push
+          echo "::notice title=Released v$VERSION::deploying to the VPS"
 
   deploy:
-    name: Deploy to Cloudflare Pages
-    needs: [release, migrate]
-    # `migrate` is skipped for releases without migrations; a failed or cancelled one blocks deploy.
-    if: >-
-      always() && needs.release.outputs.published == 'true'
-      && needs.migrate.result != 'failure' && needs.migrate.result != 'cancelled'
+    name: Build image and deploy to the VPS
+    needs: release
+    if: needs.release.outputs.published == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
     environment:
       name: production
-      url: https://${{ vars.CLOUDFLARE_PROJECT_NAME }}.pages.dev
+      url: ${{ vars.APP_URL }}
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: v${{ needs.release.outputs.version }}
-      - uses: actions/setup-node@v7
+      - uses: docker/login-action@v3
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - name: Stamp the version into the build
-        run: node scripts/stamp-version.mjs "${{ needs.release.outputs.version }}" "$(git rev-parse HEAD)"
-      - run: npm run build
-      - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v4
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          wranglerVersion: '4'
-          command: pages deploy dist/pull-binder/browser --project-name=${{ vars.CLOUDFLARE_PROJECT_NAME }} --branch=main
+          context: .
+          push: true
+          # The version and commit are stamped into the build and shown on the Account page.
+          build-args: |
+            APP_VERSION=${{ needs.release.outputs.version }}
+            APP_COMMIT=${{ github.sha }}
+          tags: |
+            ${{ env.IMAGE }}:${{ needs.release.outputs.version }}
+            ${{ env.IMAGE }}:latest
+      - name: Deploy to VPS
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+          PORT: ${{ secrets.VPS_PORT }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/id && chmod 600 ~/.ssh/id
+          echo "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          OPTS="-i $HOME/.ssh/id -p $PORT"
+          # .env (the secrets) lives only on the VPS and is never overwritten.
+          scp -i ~/.ssh/id -P "$PORT" docker-compose.yml "$TARGET:/opt/pull-binder/docker-compose.yml"
+          ssh $OPTS "$TARGET" 'cd /opt/pull-binder && test -f .env && docker compose pull && docker compose up -d'
+          # Fail the job if the new container does not come up healthy.
+          ssh $OPTS "$TARGET" 'cd /opt/pull-binder && for i in $(seq 1 20); do
+            [ "$(docker inspect -f {{.State.Health.Status}} "$(docker compose ps -q pull-binder)")" = healthy ] && exit 0; sleep 3; done; docker compose logs --tail 40; exit 1'
