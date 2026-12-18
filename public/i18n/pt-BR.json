@@ -102,6 +102,7 @@
   },
   "card": {
     "back": "Voltar à busca",
+    "information": "Informações da carta",
     "set": "Expansão",
     "rarity": "Raridade",
     "finishes": "Acabamentos",

@@ -21,7 +21,7 @@ interface TcgdexBrief {
 interface TcgdexCard extends TcgdexBrief {
   rarity?: string;
   illustrator?: string;
-  set?: { id: string; name: string };
+  set?: { id: string; name: string; cardCount?: { official?: number } };
   variants?: Partial<Record<'normal' | 'reverse' | 'holo' | 'firstEdition' | 'wPromo', boolean>>;
 }
 
@@ -93,6 +93,7 @@ export class TcgdexCatalogService extends CatalogService {
       ...toSummary(raw),
       setId: raw.set?.id ?? '',
       setName: raw.set?.name ?? '',
+      setTotal: raw.set?.cardCount?.official ?? null,
       rarity: raw.rarity ?? null,
       illustrator: raw.illustrator ?? null,
       finishes: toFinishes(raw.variants),

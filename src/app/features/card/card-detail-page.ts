@@ -28,12 +28,15 @@ import { AddOwnedCardDialog } from '../collection/add/add-owned-card-dialog';
       @if (error(); as code) {
         <p role="alert" class="gr-field__error">{{ 'card.errors.' + code | transloco }}</p>
       } @else if (card(); as c) {
-        <h1 class="gr-display">{{ c.name }}</h1>
+        <h1 class="gr-display">
+          {{ c.name }}
+          <span class="gr-text-muted">{{ numberLabel(c) }}</span>
+        </h1>
         <div class="pb-card-detail">
-          <div class="pb-tilt" (pointermove)="tilt($event)" (pointerleave)="untilt($event)">
-            <pb-card-image [src]="image(c)" [alt]="c.name + ' ' + c.number" [eager]="true" />
-          </div>
-          <div class="gr-stack">
+          <div class="pb-card-detail__media">
+            <div class="pb-tilt" (pointermove)="tilt($event)" (pointerleave)="untilt($event)">
+              <pb-card-image [src]="image(c)" [alt]="c.name + ' ' + c.number" [eager]="true" />
+            </div>
             <button
               grButton
               type="button"
@@ -48,6 +51,9 @@ import { AddOwnedCardDialog } from '../collection/add/add-owned-card-dialog';
                 {{ 'pwa.writeDisabled' | transloco }}
               </p>
             }
+          </div>
+          <section class="pb-card-detail__info gr-stack">
+            <h2>{{ 'card.information' | transloco }}</h2>
             <dl class="gr-stack">
               <div>
                 <dt class="gr-text-muted">{{ 'card.set' | transloco }}</dt>
@@ -68,7 +74,7 @@ import { AddOwnedCardDialog } from '../collection/add/add-owned-card-dialog';
                 </dd>
               </div>
             </dl>
-          </div>
+          </section>
         </div>
       } @else {
         <pb-spinner [label]="'search.loading' | transloco" />
@@ -89,6 +95,13 @@ export class CardDetailPage {
   protected readonly card = signal<Card | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly image = (card: Card) => cardImageUrl(card, 'high');
+
+  /** "048/084" when the set total is known, else just the number. */
+  protected numberLabel(card: Card) {
+    return card.setTotal
+      ? `${card.number}/${String(card.setTotal).padStart(card.number.length, '0')}`
+      : card.number;
+  }
 
   protected tilt(e: PointerEvent) {
     const el = e.currentTarget as HTMLElement;
