@@ -268,8 +268,19 @@
   }
 
   /* Card detail: small card that tilts toward the pointer */
+  .pb-card-detail {
+    display: grid;
+    gap: var(--gr-space-4);
+    align-items: start;
+  }
+  @media (min-width: 40rem) {
+    .pb-card-detail {
+      grid-template-columns: 16rem minmax(0, 1fr);
+      gap: var(--gr-space-6);
+    }
+  }
   .pb-tilt {
-    inline-size: min(100%, 13rem);
+    inline-size: min(100%, 16rem);
     margin-inline: auto;
     perspective: 700px;
   }
@@ -279,9 +290,30 @@
     transition: transform 150ms ease-out;
     box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.25);
   }
+  /* Shine: a soft highlight that follows the pointer */
+  .pb-tilt .pb-card-image::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      circle at calc((var(--pb-tilt-x, 0) + 0.5) * 100%) calc((var(--pb-tilt-y, 0) + 0.5) * 100%),
+      rgb(255 255 255 / 0.55),
+      transparent 55%
+    );
+    mix-blend-mode: soft-light;
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+    pointer-events: none;
+  }
+  .pb-tilt:hover .pb-card-image::after {
+    opacity: 1;
+  }
   @media (prefers-reduced-motion: reduce) {
     .pb-tilt .pb-card-image {
       transform: none;
+    }
+    .pb-tilt .pb-card-image::after {
+      display: none;
     }
   }
 
