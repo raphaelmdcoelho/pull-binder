@@ -12,12 +12,16 @@
     "format:check": "prettier --check .",
     "build:ci": "ng build",
     "prepare": "husky",
-    "test:sql": "node scripts/validate-sql.mjs",
     "icons": "node scripts/generate-icons.mjs",
     "e2e": "playwright test",
-    "stamp-version": "node scripts/stamp-version.mjs"
+    "stamp-version": "node scripts/stamp-version.mjs",
+    "test:server": "tsc -p server && node --test server/",
+    "start:server": "node server/main.ts"
   },
   "private": true,
+  "workspaces": [
+    "server"
+  ],
   "dependencies": {
     "@angular/common": "^22.2.0",
     "@angular/compiler": "^22.2.0",
@@ -30,7 +34,6 @@
     "@grass-ds/css": "^0.6.0",
     "@grass-ds/tokens": "^0.6.0",
     "@jsverse/transloco": "^8.4.0",
-    "@supabase/supabase-js": "^2.118.0",
     "idb-keyval": "^6.3.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
@@ -41,10 +44,10 @@
     "@angular/compiler-cli": "^22.2.0",
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
-    "@electric-sql/pglite": "^0.5.10",
     "@playwright/test": "^1.64.1",
     "@resvg/resvg-js": "^2.6.2",
     "@semantic-release/exec": "^7.1.0",
+    "@types/node": "^26.6.12",
     "angular-eslint": "^22.6.0",
     "eslint": "^10.13.0",
     "husky": "^9.1.7",
@@ -56,7 +59,7 @@
     "typescript-eslint": "^8.71.2",
     "vitest": "^5.0.0"
   },
-  "description": "Mobile-first PWA for managing physical Pokémon TCG cards.",
+  "description": "Mobile-first PWA for managing physical Pok\u00e9mon TCG cards.",
   "license": "MIT",
   "engines": {
     "node": ">=26"
