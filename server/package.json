@@ -1,0 +1,8 @@
+{
+  "name": "pull-binder-server",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "openid-client": "^6.9.1"
+  }
+}

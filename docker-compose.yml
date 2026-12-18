@@ -1,0 +1,20 @@
+# No Caddy and no published ports: the shared one in rabb-reverse-proxy terminates HTTPS and reaches the
+# app over the external "edge" network (create it once with `docker network create edge`).
+# The release workflow copies this file to /opt/pull-binder and runs `docker compose pull && up -d`.
+services:
+  pull-binder:
+    image: ghcr.io/raphaelmdcoelho/pull-binder:latest
+    restart: unless-stopped
+    env_file: .env # kept on the VPS only, never in git (see .env.example)
+    volumes:
+      - data:/data # the SQLite database
+      - ./backups:/backups # daily copies land here; copy them off this machine yourself
+    networks:
+      default:
+      edge:
+        aliases: [pull-binder]
+networks:
+  edge:
+    external: true
+volumes:
+  data:

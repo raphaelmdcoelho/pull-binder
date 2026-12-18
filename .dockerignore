@@ -1,0 +1,9 @@
+node_modules
+dist
+.angular
+.git
+.github
+.maestri
+e2e
+docs
+test-results

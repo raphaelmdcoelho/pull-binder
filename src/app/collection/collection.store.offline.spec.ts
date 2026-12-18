@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { AuthService } from '../core/auth/auth.service';
 import { FakeOwnedCards, ownedCard, provideFakeOwnedCards } from '../../testing/fake-owned-cards';
 import {
   FakeConnectivity,
@@ -7,12 +6,7 @@ import {
   provideFakeConnectivity,
   provideMemorySnapshots,
 } from '../../testing/fake-pwa';
-import {
-  TEST_USER,
-  createFakeSupabase,
-  provideFakeSupabase,
-  sessionFor,
-} from '../../testing/fake-supabase';
+import { FakeAuth, TEST_USER, provideFakeAuth } from '../../testing/fake-auth';
 import { CollectionSnapshots } from './collection-snapshot';
 import { CollectionStore } from './collection.store';
 import { OwnedCardsError } from './owned-cards.repository';
@@ -36,19 +30,16 @@ async function setup(user: 'user-1' | 'user-2' | null = 'user-1') {
   fake.rows = rows();
   const connectivity = new FakeConnectivity();
   const storage = new MemorySnapshotStorage();
-  const supabase = createFakeSupabase(
-    user ? sessionFor({ ...TEST_USER, id: user } as typeof TEST_USER) : null,
-  );
+  const auth = new FakeAuth(user ? { ...TEST_USER, id: user } : null);
   TestBed.configureTestingModule({
     providers: [
       provideFakeOwnedCards(fake),
       provideFakeConnectivity(connectivity),
       provideMemorySnapshots(storage),
-      provideFakeSupabase(supabase),
+      provideFakeAuth(auth),
     ],
   });
-  await TestBed.inject(AuthService).init();
-  return { fake, connectivity, storage, supabase, store: TestBed.inject(CollectionStore) };
+  return { fake, connectivity, storage, auth, store: TestBed.inject(CollectionStore) };
 }
 
 /** Loads online once, as a returning user would, then goes offline with a fresh store. */
@@ -217,11 +208,11 @@ describe('CollectionStore offline', () => {
   });
 
   it('removes the saved copy and the list when the user signs out', async () => {
-    const { supabase, storage, store } = await setup();
+    const { auth, storage, store } = await setup();
     await store.ensureLoaded();
     await settle();
     expect(storage.data.size).toBe(1);
-    supabase.emit('SIGNED_OUT', null);
+    auth.user.set(null);
     TestBed.tick();
     await settle();
     expect(storage.data.size).toBe(0);
@@ -230,11 +221,11 @@ describe('CollectionStore offline', () => {
   });
 
   it('never shows one user the saved copy of another', async () => {
-    const { supabase, connectivity, store } = await setup('user-1');
+    const { auth, connectivity, store } = await setup('user-1');
     await store.ensureLoaded();
     await settle();
     // Another account signs in on the same device without a clean sign-out first.
-    supabase.emit('SIGNED_IN', sessionFor({ ...TEST_USER, id: 'user-2' } as typeof TEST_USER));
+    auth.user.set({ ...TEST_USER, id: 'user-2' });
     TestBed.tick();
     connectivity.set(false);
     await store.ensureLoaded();

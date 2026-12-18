@@ -46,18 +46,22 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test -- --watch=false
-      - name: Validate SQL migrations and RLS tests (PGlite)
-        run: npm run test:sql
+      - name: Type-check and test the server
+        run: npm run test:server
       - run: npm run build
       - name: Install Chromium for the smoke test
         run: npx playwright install --with-deps chromium
-      - name: Smoke test the production build (Supabase and TCGdex are mocked)
+      - name: Smoke test the production build (the API and TCGdex are mocked)
         run: npm run e2e
+      - name: The Docker image builds
+        run: docker build --tag pull-binder:ci .
       - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/pull-binder/browser
           retention-days: 7
+      - name: The Docker image builds
+        run: docker build --tag pull-binder:ci .
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
