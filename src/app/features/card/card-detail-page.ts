@@ -29,7 +29,9 @@ import { AddOwnedCardDialog } from '../collection/add/add-owned-card-dialog';
         <p role="alert" class="gr-field__error">{{ 'card.errors.' + code | transloco }}</p>
       } @else if (card(); as c) {
         <h1 class="gr-display">{{ c.name }}</h1>
-        <pb-card-image [src]="image(c)" [alt]="c.name + ' ' + c.number" [eager]="true" />
+        <div class="pb-tilt" (pointermove)="tilt($event)" (pointerleave)="untilt($event)">
+          <pb-card-image [src]="image(c)" [alt]="c.name + ' ' + c.number" [eager]="true" />
+        </div>
         <button
           grButton
           type="button"
@@ -83,6 +85,19 @@ export class CardDetailPage {
   protected readonly card = signal<Card | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly image = (card: Card) => cardImageUrl(card, 'high');
+
+  protected tilt(e: PointerEvent) {
+    const el = e.currentTarget as HTMLElement;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--pb-tilt-x', String((e.clientX - r.left) / r.width - 0.5));
+    el.style.setProperty('--pb-tilt-y', String((e.clientY - r.top) / r.height - 0.5));
+  }
+
+  protected untilt(e: PointerEvent) {
+    const el = e.currentTarget as HTMLElement;
+    el.style.removeProperty('--pb-tilt-x');
+    el.style.removeProperty('--pb-tilt-y');
+  }
 
   constructor() {
     effect(() => {

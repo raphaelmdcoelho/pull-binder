@@ -267,6 +267,24 @@
     font-size: var(--gr-text-size-heading-2);
   }
 
+  /* Card detail: small card that tilts toward the pointer */
+  .pb-tilt {
+    inline-size: min(100%, 13rem);
+    margin-inline: auto;
+    perspective: 700px;
+  }
+  .pb-tilt .pb-card-image {
+    transform: rotateX(calc(var(--pb-tilt-y, 0) * -18deg))
+      rotateY(calc(var(--pb-tilt-x, 0) * 18deg));
+    transition: transform 150ms ease-out;
+    box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.25);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pb-tilt .pb-card-image {
+      transform: none;
+    }
+  }
+
   /* Card grid: two columns on a phone */
   .pb-card-grid {
     display: grid;
