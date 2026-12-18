@@ -1,12 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import {
-  createFakeSupabase,
-  provideFakeSupabase,
-  sessionFor,
-} from '../../../testing/fake-supabase';
+import { FakeAuth, TEST_USER, provideFakeAuth } from '../../../testing/fake-auth';
 import { provideTestI18n } from '../../../testing/transloco';
-import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/i18n/language.service';
 import { FakeOwnedCards, provideFakeOwnedCards } from '../../../testing/fake-owned-cards';
 import { AccountPage } from './account-page';
@@ -14,17 +9,16 @@ import { AccountPage } from './account-page';
 describe('AccountPage', () => {
   async function setup() {
     localStorage.clear();
-    const fake = createFakeSupabase(sessionFor());
+    const fake = new FakeAuth(TEST_USER);
     TestBed.configureTestingModule({
       imports: [AccountPage],
       providers: [
         provideRouter([]),
         provideTestI18n(),
-        provideFakeSupabase(fake),
+        provideFakeAuth(fake),
         provideFakeOwnedCards(new FakeOwnedCards()),
       ],
     });
-    await TestBed.inject(AuthService).init();
     await TestBed.inject(LanguageService).set('en');
     const fixture = TestBed.createComponent(AccountPage);
     fixture.detectChanges();
@@ -51,7 +45,7 @@ describe('AccountPage', () => {
       .find((b) => b.textContent?.includes('Log out'))!
       .click();
     await fixture.whenStable();
-    expect(fake.auth.signOut).toHaveBeenCalled();
+    expect(fake.signOut).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/login');
   });
 });

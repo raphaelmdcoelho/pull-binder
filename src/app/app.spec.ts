@@ -2,9 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { createFakeSupabase, provideFakeSupabase, sessionFor } from '../testing/fake-supabase';
+import { FakeAuth, TEST_USER, provideFakeAuth } from '../testing/fake-auth';
 import { provideTestI18n } from '../testing/transloco';
-import { AuthService } from './core/auth/auth.service';
 import { LanguageService } from './core/i18n/language.service';
 import { FakeCatalog, provideFakeCatalog } from '../testing/fake-catalog';
 import { FakeOwnedCards, provideFakeOwnedCards } from '../testing/fake-owned-cards';
@@ -21,10 +20,9 @@ async function setup(signedIn: boolean) {
       provideTestI18n(),
       provideFakeCatalog(new FakeCatalog()),
       provideFakeOwnedCards(new FakeOwnedCards()),
-      provideFakeSupabase(createFakeSupabase(signedIn ? sessionFor() : null)),
+      provideFakeAuth(new FakeAuth(signedIn ? TEST_USER : null)),
     ],
   });
-  await TestBed.inject(AuthService).init();
   await TestBed.inject(LanguageService).set('en');
   return TestBed.createComponent(App);
 }

@@ -6,13 +6,6 @@ export const routes: Routes = [
   {
     path: 'login',
     canActivate: [guestGuard],
-    data: { mode: 'login' },
-    loadComponent: () => import('./features/auth/auth-page').then((m) => m.AuthPage),
-  },
-  {
-    path: 'sign-up',
-    canActivate: [guestGuard],
-    data: { mode: 'sign-up' },
     loadComponent: () => import('./features/auth/auth-page').then((m) => m.AuthPage),
   },
   {

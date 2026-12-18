@@ -6,22 +6,13 @@ import {
   UrlTree,
   provideRouter,
 } from '@angular/router';
-import {
-  createFakeSupabase,
-  provideFakeSupabase,
-  sessionFor,
-} from '../../../testing/fake-supabase';
+import { FakeAuth, TEST_USER, provideFakeAuth } from '../../../testing/fake-auth';
 import { authGuard, guestGuard, safeReturnUrl } from './auth.guards';
-import { AuthService } from './auth.service';
 
 async function run(guard: typeof authGuard, signedIn: boolean, url = '/collection') {
   TestBed.configureTestingModule({
-    providers: [
-      provideRouter([]),
-      provideFakeSupabase(createFakeSupabase(signedIn ? sessionFor() : null)),
-    ],
+    providers: [provideRouter([]), provideFakeAuth(new FakeAuth(signedIn ? TEST_USER : null))],
   });
-  await TestBed.inject(AuthService).init();
   return TestBed.runInInjectionContext(() =>
     guard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot),
   );

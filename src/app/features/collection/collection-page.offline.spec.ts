@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { CollectionSnapshots } from '../../collection/collection-snapshot';
-import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/i18n/language.service';
 import { polyfillDialog } from '../../../testing/dialog-polyfill';
 import {
@@ -15,11 +14,7 @@ import {
   provideFakeConnectivity,
   provideMemorySnapshots,
 } from '../../../testing/fake-pwa';
-import {
-  createFakeSupabase,
-  provideFakeSupabase,
-  sessionFor,
-} from '../../../testing/fake-supabase';
+import { FakeAuth, TEST_USER, provideFakeAuth } from '../../../testing/fake-auth';
 import { provideTestI18n } from '../../../testing/transloco';
 import { CollectionPage } from './collection-page';
 
@@ -36,10 +31,9 @@ async function setup(options: { saved: boolean }) {
       provideFakeOwnedCards(fake),
       provideFakeConnectivity(connectivity),
       provideMemorySnapshots(new MemorySnapshotStorage()),
-      provideFakeSupabase(createFakeSupabase(sessionFor())),
+      provideFakeAuth(new FakeAuth(TEST_USER)),
     ],
   });
-  await TestBed.inject(AuthService).init();
   await TestBed.inject(LanguageService).set('en');
   if (options.saved) {
     await TestBed.inject(CollectionSnapshots).save({

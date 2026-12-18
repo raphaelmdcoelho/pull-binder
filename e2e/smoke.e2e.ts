@@ -1,8 +1,7 @@
 import { Page, expect, test } from '@playwright/test';
 
-// No real credentials and no real third-party network: Supabase and TCGdex are answered here.
-const SUPABASE_HOST = 'https://cfqqwlggqybyjhtkkiha.supabase.co';
-const STORAGE_KEY = 'sb-cfqqwlggqybyjhtkkiha-auth-token';
+// No real server and no real third-party network: /api and TCGdex are answered here.
+const USER = { id: '1', email: 'e2e@example.test', name: 'E2E User' };
 
 test.beforeEach(async ({ page }) => {
   const external: string[] = [];
@@ -14,41 +13,22 @@ test.beforeEach(async ({ page }) => {
 
   await page.route('https://api.tcgdex.net/**', (route) => route.fulfill({ json: [] }));
   await page.route('https://assets.tcgdex.net/**', (route) => route.fulfill({ status: 404 }));
-  await page.route(`${SUPABASE_HOST}/**`, (route) => {
-    const url = route.request().url();
-    if (url.includes('/rest/v1/')) {
-      return route.fulfill({
-        json: [],
-        headers: { 'content-range': '*/0', 'access-control-allow-origin': '*' },
-      });
-    }
-    return route.fulfill({ status: 401, json: { message: 'mocked' } });
+  await page.route('**/api/**', (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (signedIn.has(page) === false)
+      return route.fulfill({ status: 401, json: { error: 'unauthenticated' } });
+    if (pathname === '/api/session') return route.fulfill({ json: USER });
+    if (pathname.endsWith('/summary')) return route.fulfill({ json: { entries: 0, copies: 0 } });
+    return route.fulfill({ json: pathname.endsWith('/sets') ? [] : { items: [], hasMore: false } });
   });
 });
 
-/** A login that supabase-js accepts from storage without calling the server. */
+const signedIn = new WeakSet<Page>();
+
+/** The mocked /api answers as a signed-in user from now on. */
 async function signIn(page: Page): Promise<void> {
-  await page.addInitScript(
-    ([key]) => {
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          access_token: 'e2e.access.token',
-          refresh_token: 'e2e-refresh',
-          token_type: 'bearer',
-          expires_in: 3600,
-          expires_at: Math.floor(Date.now() / 1000) + 3600,
-          user: {
-            id: '00000000-0000-4000-8000-000000000001',
-            email: 'e2e@example.test',
-            user_metadata: { full_name: 'E2E User' },
-          },
-        }),
-      );
-      localStorage.setItem('pb.lang', 'en');
-    },
-    [STORAGE_KEY],
-  );
+  signedIn.add(page);
+  await page.addInitScript(() => localStorage.setItem('pb.lang', 'en'));
 }
 
 test('loads and sends a signed-out visitor to the login page', async ({ page }) => {
@@ -106,8 +86,6 @@ test('only talks to the local server and the mocked hosts', async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'No cards yet' })).toBeVisible();
   const external = (page as Page & { external: string[] }).external;
   for (const url of external) {
-    expect(
-      url.startsWith(SUPABASE_HOST) || /^https:\/\/(api|assets)\.tcgdex\.net\//.test(url),
-    ).toBe(true);
+    expect(/^https:\/\/(api|assets)\.tcgdex\.net\//.test(url)).toBe(true);
   }
 });
