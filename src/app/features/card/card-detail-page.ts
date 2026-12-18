@@ -29,43 +29,47 @@ import { AddOwnedCardDialog } from '../collection/add/add-owned-card-dialog';
         <p role="alert" class="gr-field__error">{{ 'card.errors.' + code | transloco }}</p>
       } @else if (card(); as c) {
         <h1 class="gr-display">{{ c.name }}</h1>
-        <div class="pb-tilt" (pointermove)="tilt($event)" (pointerleave)="untilt($event)">
-          <pb-card-image [src]="image(c)" [alt]="c.name + ' ' + c.number" [eager]="true" />
-        </div>
-        <button
-          grButton
-          type="button"
-          [disabled]="!connectivity.online()"
-          [attr.aria-describedby]="connectivity.online() ? null : 'card-offline-note'"
-          (click)="add().openFor(c)"
-        >
-          {{ 'add.open' | transloco }}
-        </button>
-        @if (!connectivity.online()) {
-          <p class="gr-text-small gr-text-muted" id="card-offline-note">
-            {{ 'pwa.writeDisabled' | transloco }}
-          </p>
-        }
-        <dl class="gr-stack">
-          <div>
-            <dt class="gr-text-muted">{{ 'card.set' | transloco }}</dt>
-            <dd>{{ c.setName }} · #{{ c.number }}</dd>
+        <div class="pb-card-detail">
+          <div class="pb-tilt" (pointermove)="tilt($event)" (pointerleave)="untilt($event)">
+            <pb-card-image [src]="image(c)" [alt]="c.name + ' ' + c.number" [eager]="true" />
           </div>
-          @if (c.rarity) {
-            <div>
-              <dt class="gr-text-muted">{{ 'card.rarity' | transloco }}</dt>
-              <dd>{{ c.rarity }}</dd>
-            </div>
-          }
-          <div>
-            <dt class="gr-text-muted">{{ 'card.finishes' | transloco }}</dt>
-            <dd>
-              @for (f of c.finishes; track f; let last = $last) {
-                {{ 'finish.' + f | transloco }}{{ last ? '' : ', ' }}
+          <div class="gr-stack">
+            <button
+              grButton
+              type="button"
+              [disabled]="!connectivity.online()"
+              [attr.aria-describedby]="connectivity.online() ? null : 'card-offline-note'"
+              (click)="add().openFor(c)"
+            >
+              {{ 'add.open' | transloco }}
+            </button>
+            @if (!connectivity.online()) {
+              <p class="gr-text-small gr-text-muted" id="card-offline-note">
+                {{ 'pwa.writeDisabled' | transloco }}
+              </p>
+            }
+            <dl class="gr-stack">
+              <div>
+                <dt class="gr-text-muted">{{ 'card.set' | transloco }}</dt>
+                <dd>{{ c.setName }} · #{{ c.number }}</dd>
+              </div>
+              @if (c.rarity) {
+                <div>
+                  <dt class="gr-text-muted">{{ 'card.rarity' | transloco }}</dt>
+                  <dd>{{ c.rarity }}</dd>
+                </div>
               }
-            </dd>
+              <div>
+                <dt class="gr-text-muted">{{ 'card.finishes' | transloco }}</dt>
+                <dd>
+                  @for (f of c.finishes; track f; let last = $last) {
+                    {{ 'finish.' + f | transloco }}{{ last ? '' : ', ' }}
+                  }
+                </dd>
+              </div>
+            </dl>
           </div>
-        </dl>
+        </div>
       } @else {
         <pb-spinner [label]="'search.loading' | transloco" />
       }
