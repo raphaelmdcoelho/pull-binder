@@ -13,6 +13,7 @@ The VPS already runs Caddy ([rabb-reverse-proxy](https://github.com/raphaelmdcoe
    mkdir -p /opt/pull-binder && cd /opt/pull-binder
    cp .env.example .env   # or create it by hand: see .env.example in this repo; fill the four values
    chmod 600 .env
+   mkdir -p backups && chown 1000:1000 backups   # the container runs as uid 1000 (node)
    ```
 4. **Proxy** (in `rabb-reverse-proxy`): add `PULLBINDER_DOMAIN=pullbinder.rabb.com.br` to `.env` there and to its `.env.example`, add `sites/pullbinder.caddy`, push to `main` (its Deploy workflow reloads Caddy):
    ```
