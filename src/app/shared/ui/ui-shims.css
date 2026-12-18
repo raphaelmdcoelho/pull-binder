@@ -268,8 +268,19 @@
   }
 
   /* Card detail: small card that tilts toward the pointer */
+  .pb-card-detail {
+    display: grid;
+    gap: var(--gr-space-4);
+    align-items: start;
+  }
+  @media (min-width: 40rem) {
+    .pb-card-detail {
+      grid-template-columns: 16rem minmax(0, 1fr);
+      gap: var(--gr-space-6);
+    }
+  }
   .pb-tilt {
-    inline-size: min(100%, 13rem);
+    inline-size: min(100%, 16rem);
     margin-inline: auto;
     perspective: 700px;
   }
