@@ -36,7 +36,7 @@ describe('HttpOwnedCardsRepository', () => {
 
   it('reports a dead network as network', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
-    await expect(repo.listSets()).rejects.toMatchObject({ code: 'network' });
+    await expect(repo.listSets(null)).rejects.toMatchObject({ code: 'network' });
   });
 
   it('treats 204 as success', async () => {

@@ -38,6 +38,8 @@ export function isCardLanguage(value: string): value is CardLanguage {
 /** One Owned card: identical copies merged, with a quantity. */
 export interface OwnedCard {
   id: string;
+  /** The Collection this card lives in. */
+  collectionId: string;
   cardId: string;
   language: CardLanguage;
   condition: Condition;
@@ -55,7 +57,20 @@ export interface OwnedCard {
   updatedAt: string;
 }
 
+/** One of a user's named Collections. The default one always exists and cannot be deleted. */
+export interface Collection {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  /** Owned cards (rows) in it. */
+  entries: number;
+}
+
+export const MAX_COLLECTION_NAME = 60;
+
 export interface AddOwnedCardInput {
+  /** Defaults to the user's default Collection. */
+  collectionId?: string;
   card: Card;
   language: CardLanguage;
   condition: Condition;
@@ -63,8 +78,15 @@ export interface AddOwnedCardInput {
   quantity: number;
 }
 
-export type CollectionSort = 'updated' | 'name' | 'set' | 'quantity';
-export const COLLECTION_SORTS: readonly CollectionSort[] = ['updated', 'name', 'set', 'quantity'];
+/** `manual` is the order the user set by hand inside one Collection. */
+export type CollectionSort = 'updated' | 'name' | 'set' | 'quantity' | 'manual';
+export const COLLECTION_SORTS: readonly CollectionSort[] = [
+  'updated',
+  'name',
+  'set',
+  'quantity',
+  'manual',
+];
 
 /** What the user narrows the Collection by. `null` means "any". */
 export interface CollectionFilters {
@@ -78,6 +100,8 @@ export interface CollectionFilters {
 
 export interface CollectionQuery extends CollectionFilters {
   sort: CollectionSort;
+  /** Which Collection to read; null means the default one. */
+  collectionId?: string | null;
 }
 
 export const NO_FILTERS: CollectionFilters = {
@@ -127,6 +151,8 @@ export interface SetOption {
 }
 
 export interface OwnedCardUpdate {
+  /** Moves the card to another Collection (merging with the same card there, if any). */
+  collectionId?: string;
   quantity?: number;
   condition?: Condition;
   language?: CardLanguage;

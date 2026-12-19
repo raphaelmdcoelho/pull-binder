@@ -1,5 +1,6 @@
 import {
   AddOwnedCardInput,
+  Collection,
   CollectionPage,
   CollectionQuery,
   CollectionSummary,
@@ -10,7 +11,14 @@ import {
 } from './owned-card.model';
 
 export type OwnedCardsErrorCode =
-  'quantity-limit' | 'not-found' | 'unauthenticated' | 'network' | 'offline' | 'unknown';
+  | 'quantity-limit'
+  | 'not-found'
+  | 'name-taken'
+  | 'default-collection'
+  | 'unauthenticated'
+  | 'network'
+  | 'offline'
+  | 'unknown';
 
 export class OwnedCardsError extends Error {
   constructor(
@@ -36,10 +44,19 @@ export abstract class OwnedCardsRepository {
   ): Promise<CollectionPage>;
   /** Counts for everything matching the query, not just the loaded page. */
   abstract summarize(query: CollectionQuery): Promise<CollectionSummary>;
-  /** Every set the user owns a card from, for the set filter. */
-  abstract listSets(): Promise<SetOption[]>;
-  /** Every rarity among the user's cards, for the rarity filter. */
-  abstract listRarities(): Promise<string[]>;
+  /** Every set the user owns a card from in that Collection (null = default), for the set filter. */
+  abstract listSets(collectionId: string | null): Promise<SetOption[]>;
+  /** Every rarity among the cards of that Collection (null = default), for the rarity filter. */
+  abstract listRarities(collectionId: string | null): Promise<string[]>;
+  /** The user's Collections, default first. */
+  abstract listCollections(): Promise<Collection[]>;
+  /** Rejects with `name-taken` when another Collection has the name (ignoring case). */
+  abstract createCollection(name: string): Promise<Collection>;
+  abstract renameCollection(id: string, name: string): Promise<Collection>;
+  /** Deletes the Collection and the Owned cards in it. Rejects with `default-collection` for the default one. */
+  abstract deleteCollection(id: string): Promise<void>;
+  /** Puts the card right after `afterId` in its Collection's manual order (null = first). */
+  abstract reorder(id: string, afterId: string | null): Promise<void>;
   /**
    * Changes quantity and/or Condition. A Condition that matches another Owned card of the same
    * card, Language and Finish merges the two (the copies are added together).

@@ -6,6 +6,7 @@ import { CollectionSnapshots } from './collection-snapshot';
 import { applyCollectionQuery, summarizeCards } from './collection-query';
 import {
   CardLanguage,
+  Collection,
   CollectionFilters,
   CollectionQuery,
   CollectionSort,
@@ -45,6 +46,9 @@ export class CollectionStore {
 
   private readonly _filters = signal<CollectionFilters>({ ...NO_FILTERS });
   private readonly _sort = signal<CollectionSort>('updated');
+  private readonly _collections = signal<Collection[]>([]);
+  /** The Collection on screen; null until the list of Collections says which is the default. */
+  private readonly _collectionId = signal<string | null>(null);
   private readonly _cards = signal<OwnedCard[]>([]);
   private readonly _status = signal<CollectionStatus>('idle');
   private readonly _error = signal<OwnedCardsError | null>(null);
@@ -60,6 +64,13 @@ export class CollectionStore {
 
   readonly filters = this._filters.asReadonly();
   readonly sort = this._sort.asReadonly();
+  readonly collections = this._collections.asReadonly();
+  readonly collection = computed(
+    () =>
+      this._collections().find((c) => c.id === this._collectionId()) ??
+      this._collections().find((c) => c.isDefault) ??
+      null,
+  );
   readonly cards = this._cards.asReadonly();
   readonly status = this._status.asReadonly();
   readonly error = this._error.asReadonly();
@@ -113,8 +124,13 @@ export class CollectionStore {
   }
 
   private query(): CollectionQuery {
-    return { ...this._filters(), sort: this._sort() };
+    return { ...this._filters(), sort: this._sort(), collectionId: this._collectionId() };
   }
+
+  /** The cards are shown in the order the user set by hand: moving one up or down makes sense. */
+  readonly reorderable = computed(
+    () => this._sort() === 'manual' && !this.filtersActive() && this._cachedAt() === null,
+  );
 
   /** Loads when never loaded or after a change; otherwise keeps what is shown. */
   async ensureLoaded(): Promise<void> {
@@ -136,13 +152,15 @@ export class CollectionStore {
       return;
     }
     try {
-      const [page, summary, sets, rarities] = await Promise.all([
+      const [page, summary, sets, rarities, collections] = await Promise.all([
         this.repository.list(query, { offset: 0, limit: PAGE_SIZE }),
         this.repository.summarize(query),
-        this.repository.listSets(),
-        this.repository.listRarities(),
+        this.repository.listSets(query.collectionId ?? null),
+        this.repository.listRarities(query.collectionId ?? null),
+        this.repository.listCollections(),
       ]);
       if (id !== this.requestId) return;
+      this.applyCollections(collections);
       this._cards.set(page.items);
       this._hasMore.set(page.hasMore);
       this._summary.set(summary);
@@ -157,6 +175,12 @@ export class CollectionStore {
     } catch (error) {
       if (id !== this.requestId) return;
       const failure = asError(error);
+      if (failure.code === 'not-found' && this._collectionId() !== null) {
+        // The Collection was deleted somewhere else: fall back to the default one.
+        this._collectionId.set(null);
+        await this.reload();
+        return;
+      }
       if (failure.code === 'network') {
         await this.showSavedCopy(id, query, failure);
         return;
@@ -216,6 +240,66 @@ export class CollectionStore {
     return this.change(() => this._filters.update((f) => ({ ...f, rarity })));
   }
 
+  /** Switches the Collection on screen. Filters are cleared: they were about the other one. */
+  selectCollection(id: string): Promise<void> {
+    return this.change(() => {
+      this._collectionId.set(id);
+      this._filters.set({ ...NO_FILTERS });
+    });
+  }
+
+  /** Loads the list of Collections when it is not there yet (for dialogs opened from other pages). */
+  async ensureCollections(): Promise<void> {
+    if (this._collections().length > 0 || !this.connectivity.online()) return;
+    try {
+      this.applyCollections(await this.repository.listCollections());
+    } catch {
+      // The dialog falls back to the default Collection.
+    }
+  }
+
+  async createCollection(name: string): Promise<Collection> {
+    this.assertOnline();
+    const created = await this.repository.createCollection(name);
+    this._collections.update((all) => [...all, created]);
+    return created;
+  }
+
+  async renameCollection(collection: Collection, name: string): Promise<void> {
+    this.assertOnline();
+    const renamed = await this.repository.renameCollection(collection.id, name);
+    this._collections.update((all) => all.map((c) => (c.id === renamed.id ? renamed : c)));
+  }
+
+  /** Deletes the Collection with its cards; if it was on screen, the default one takes its place. */
+  async deleteCollection(collection: Collection): Promise<void> {
+    this.assertOnline();
+    await this.repository.deleteCollection(collection.id);
+    this._collections.update((all) => all.filter((c) => c.id !== collection.id));
+    if (this._collectionId() === collection.id) {
+      this._collectionId.set(null);
+      this._filters.set({ ...NO_FILTERS });
+      await this.reload();
+    }
+  }
+
+  /** Moves a card one place up or down in the manual order. Only while `reorderable()`. */
+  async move(card: OwnedCard, direction: 'up' | 'down'): Promise<void> {
+    this.assertOnline();
+    const cards = this._cards();
+    const from = cards.findIndex((c) => c.id === card.id);
+    const to = direction === 'up' ? from - 1 : from + 1;
+    if (from < 0 || to < 0 || to >= cards.length) return;
+    // "After" the neighbour we pass, or first when going to the top.
+    const afterId = direction === 'up' ? (cards[to - 1]?.id ?? null) : cards[to].id;
+    await this.repository.reorder(card.id, afterId);
+    this._cards.update((all) => {
+      const next = [...all];
+      [next[from], next[to]] = [next[to], next[from]];
+      return next;
+    });
+  }
+
   setSort(sort: CollectionSort): Promise<void> {
     return this.change(() => this._sort.set(sort));
   }
@@ -231,8 +315,12 @@ export class CollectionStore {
   async update(card: OwnedCard, patch: OwnedCardUpdate): Promise<UpdateResult> {
     this.assertOnline();
     const result = await this.repository.update(card.id, patch);
+    // Moved to another Collection, or merged into a twin: this row is gone from the list.
+    const left =
+      result.merged ||
+      (patch.collectionId !== undefined && patch.collectionId !== card.collectionId);
     this._cards.update((cards) =>
-      result.merged
+      left
         ? cards
             .filter((c) => c.id !== card.id)
             .map((c) => (c.id === result.card.id ? result.card : c))
@@ -271,6 +359,8 @@ export class CollectionStore {
     this.requestId++;
     this._filters.set({ ...NO_FILTERS });
     this._sort.set('updated');
+    this._collections.set([]);
+    this._collectionId.set(null);
     this._cards.set([]);
     this._summary.set(null);
     this._sets.set([]);
@@ -304,17 +394,30 @@ export class CollectionStore {
     else await this.refreshSnapshot();
   }
 
+  /** Keeps the selection valid (a Collection deleted elsewhere falls back to the default). */
+  private applyCollections(collections: Collection[]): void {
+    this._collections.set(collections);
+    const selected = this._collectionId();
+    if (selected !== null && !collections.some((c) => c.id === selected)) {
+      this._collectionId.set(null);
+    }
+  }
+
   private async refreshSets(): Promise<void> {
+    const collectionId = this._collectionId();
     try {
-      this._sets.set(await this.repository.listSets());
-      this._rarities.set(await this.repository.listRarities());
+      this._sets.set(await this.repository.listSets(collectionId));
+      this._rarities.set(await this.repository.listRarities(collectionId));
+      this.applyCollections(await this.repository.listCollections());
     } catch {
       // Keep the options we have.
     }
   }
 
   private isDefaultView(): boolean {
-    return !this.filtersActive() && this._sort() === 'updated';
+    return (
+      !this.filtersActive() && this._sort() === 'updated' && this.collection()?.isDefault === true
+    );
   }
 
   /** Keeps the unfiltered view on the device so it can be opened offline. */
@@ -335,12 +438,13 @@ export class CollectionStore {
   private async refreshSnapshot(): Promise<void> {
     const userId = this.auth.user()?.id;
     if (!userId || !this.connectivity.online()) return;
-    const query: CollectionQuery = { ...NO_FILTERS, sort: 'updated' };
+    // The saved copy is always the default Collection's (null asks the server for it).
+    const query: CollectionQuery = { ...NO_FILTERS, sort: 'updated', collectionId: null };
     try {
       const [page, summary, sets] = await Promise.all([
         this.repository.list(query, { offset: 0, limit: PAGE_SIZE }),
         this.repository.summarize(query),
-        this.repository.listSets(),
+        this.repository.listSets(null),
       ]);
       if (this.auth.user()?.id !== userId) return;
       await this.snapshots.save({
@@ -370,6 +474,8 @@ export class CollectionStore {
       this._status.set('error');
       return;
     }
+    // The saved copy is the default Collection's, so that is what an offline user sees.
+    this._collectionId.set(this._collections().find((c) => c.isDefault)?.id ?? null);
     const cards = applyCollectionQuery(snapshot.cards, query);
     this._cards.set(cards);
     this._hasMore.set(false);

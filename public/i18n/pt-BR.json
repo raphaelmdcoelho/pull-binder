@@ -68,7 +68,8 @@
       "updated": "Atualizadas recentemente",
       "name": "Nome",
       "set": "Expansão",
-      "quantity": "Quantidade"
+      "quantity": "Quantidade",
+      "manual": "Ordem manual"
     },
     "filteredEmptyTitle": "Nenhuma carta encontrada",
     "filteredEmptyBody": "Nenhuma das suas cartas corresponde a esses filtros.",
@@ -189,7 +190,8 @@
       "network": "Não foi possível acessar o servidor. Verifique sua conexão e tente de novo.",
       "unknown": "Não foi possível salvar a alteração. Tente novamente.",
       "offline": "Você está offline. Reconecte para fazer alterações."
-    }
+    },
+    "moved": "{{name}} foi movida para {{collection}}."
   },
   "remove": {
     "title": "Remover da coleção?",
@@ -206,5 +208,41 @@
     "reload": "Recarregar",
     "later": "Depois",
     "writeDisabled": "Você está offline, então adicionar, editar e remover cartas fica pausado até a conexão voltar."
+  },
+  "collections": {
+    "label": "Coleção",
+    "name": "Nome",
+    "moveUp": "Mover para cima",
+    "moveDown": "Mover para baixo",
+    "create": {
+      "open": "Nova",
+      "title": "Nova coleção",
+      "confirm": "Criar",
+      "done": "Coleção {{name}} criada."
+    },
+    "rename": {
+      "open": "Renomear",
+      "title": "Renomear coleção",
+      "confirm": "Salvar",
+      "done": "Coleção renomeada para {{name}}."
+    },
+    "delete": {
+      "open": "Excluir",
+      "title": "Excluir coleção?",
+      "confirm": "Excluir",
+      "body": "Isto exclui a coleção {{name}} e as {{count}} cartas dentro dela.",
+      "permanent": "Não dá para desfazer. Para manter as cartas, mova-as antes para outra coleção.",
+      "done": "Coleção {{name}} excluída."
+    },
+    "errors": {
+      "name-taken": "Você já tem uma coleção com esse nome.",
+      "default-collection": "A coleção padrão não pode ser excluída.",
+      "not-found": "Essa coleção não existe mais. Atualize a página.",
+      "quantity-limit": "Algo deu errado.",
+      "unauthenticated": "Entre novamente.",
+      "network": "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.",
+      "offline": "Você está offline. Reconecte para fazer alterações.",
+      "unknown": "Algo deu errado. Tente de novo."
+    }
   }
 }

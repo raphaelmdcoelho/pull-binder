@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import {
   AddOwnedCardInput,
+  Collection,
   CollectionPage,
   CollectionQuery,
   CollectionSummary,
@@ -19,7 +20,7 @@ import {
 @Injectable()
 export class HttpOwnedCardsRepository extends OwnedCardsRepository {
   add(input: AddOwnedCardInput): Promise<OwnedCard> {
-    const { card, language, condition, finish, quantity } = input;
+    const { card, language, condition, finish, quantity, collectionId } = input;
     const snapshot = {
       id: card.id,
       name: card.name,
@@ -35,6 +36,7 @@ export class HttpOwnedCardsRepository extends OwnedCardsRepository {
       condition,
       finish,
       quantity,
+      collectionId,
     });
   }
 
@@ -46,12 +48,32 @@ export class HttpOwnedCardsRepository extends OwnedCardsRepository {
     return this.request('GET', `/api/owned-cards/summary?${params(query)}`);
   }
 
-  listSets(): Promise<SetOption[]> {
-    return this.request('GET', '/api/owned-cards/sets');
+  listSets(collectionId: string | null): Promise<SetOption[]> {
+    return this.request('GET', `/api/owned-cards/sets${scope(collectionId)}`);
   }
 
-  listRarities(): Promise<string[]> {
-    return this.request('GET', '/api/owned-cards/rarities');
+  listRarities(collectionId: string | null): Promise<string[]> {
+    return this.request('GET', `/api/owned-cards/rarities${scope(collectionId)}`);
+  }
+
+  listCollections(): Promise<Collection[]> {
+    return this.request('GET', '/api/collections');
+  }
+
+  createCollection(name: string): Promise<Collection> {
+    return this.request('POST', '/api/collections', { name });
+  }
+
+  renameCollection(id: string, name: string): Promise<Collection> {
+    return this.request('PATCH', `/api/collections/${encodeURIComponent(id)}`, { name });
+  }
+
+  async deleteCollection(id: string): Promise<void> {
+    await this.request('DELETE', `/api/collections/${encodeURIComponent(id)}`);
+  }
+
+  async reorder(id: string, afterId: string | null): Promise<void> {
+    await this.request('PUT', `/api/owned-cards/${encodeURIComponent(id)}/order`, { afterId });
   }
 
   update(id: string, patch: OwnedCardUpdate): Promise<UpdateResult> {
@@ -84,11 +106,20 @@ async function errorCode(response: Response): Promise<OwnedCardsErrorCode> {
   // With the service worker in the way, a dead network arrives as a gateway error, not a rejection.
   if ([502, 503, 504].includes(response.status)) return 'network';
   const { error } = (await response.json().catch(() => ({}))) as { error?: string };
-  return error === 'quantity-limit' || error === 'not-found' ? error : 'unknown';
+  return error === 'quantity-limit' ||
+    error === 'not-found' ||
+    error === 'name-taken' ||
+    error === 'default-collection'
+    ? error
+    : 'unknown';
 }
+
+const scope = (collectionId: string | null): string =>
+  collectionId ? `?collectionId=${encodeURIComponent(collectionId)}` : '';
 
 function params(query: CollectionQuery, page?: { offset: number; limit: number }): string {
   const search = new URLSearchParams({ sort: query.sort });
+  if (query.collectionId) search.set('collectionId', query.collectionId);
   if (query.text.trim()) search.set('text', query.text.trim());
   for (const key of ['setId', 'condition', 'language', 'finish', 'rarity'] as const) {
     if (query[key]) search.set(key, query[key]);

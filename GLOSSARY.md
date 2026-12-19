@@ -17,8 +17,8 @@ A record that a user holds one or more physical copies of a Card in the same con
 _Avoid_: Copy, item, entry, my card
 
 **Collection**:
-All of one user's Owned cards. It is private to that user.
-_Avoid_: Inventory, library, portfolio
+A named group of one user's Owned cards, kept in an order the user can set by hand. A user has several; the first is called "default", is created for everyone and cannot be deleted. The same card can be owned in more than one Collection (each is its own Owned card), and an Owned card can be moved from one Collection to another. Private to that user.
+_Avoid_: Inventory, library, portfolio, folder
 
 **Condition**:
 The physical state of an Owned card, one of Near Mint, Lightly Played, Moderately Played, Heavily Played or Damaged. Professional grading is not a Condition.

@@ -89,6 +89,25 @@ import { StatusService } from '../../../shared/ui/status-region/status.service';
                 </select>
               </div>
 
+              @if (store.collections().length > 1) {
+                <div class="gr-field">
+                  <label class="gr-field__label" for="edit-collection">{{
+                    'collections.label' | transloco
+                  }}</label>
+                  <select
+                    grTextField
+                    id="edit-collection"
+                    (change)="collectionId.set($any($event.target).value)"
+                  >
+                    @for (o of store.collections(); track o.id) {
+                      <option [value]="o.id" [selected]="o.id === collectionId()">
+                        {{ o.name }}
+                      </option>
+                    }
+                  </select>
+                </div>
+              }
+
               @if (!connectivity.online()) {
                 <p class="gr-text-muted" role="status">{{ 'pwa.writeDisabled' | transloco }}</p>
               }
@@ -117,7 +136,7 @@ import { StatusService } from '../../../shared/ui/status-region/status.service';
 export class EditOwnedCardDialog {
   private readonly dialog = viewChild.required(GrDialog);
   protected readonly connectivity = inject(ConnectivityService);
-  private readonly store = inject(CollectionStore);
+  protected readonly store = inject(CollectionStore);
   private readonly status = inject(StatusService);
   private readonly transloco = inject(TranslocoService);
 
@@ -132,6 +151,7 @@ export class EditOwnedCardDialog {
   protected readonly quantity = signal(1);
   protected readonly condition = signal<Condition>('near_mint');
   protected readonly language = signal<CardLanguage>('en');
+  protected readonly collectionId = signal('');
 
   protected readonly changed = computed(() => {
     const c = this.card();
@@ -139,7 +159,8 @@ export class EditOwnedCardDialog {
       !!c &&
       (this.quantity() !== c.quantity ||
         this.condition() !== c.condition ||
-        this.language() !== c.language)
+        this.language() !== c.language ||
+        this.collectionId() !== c.collectionId)
     );
   });
 
@@ -148,6 +169,7 @@ export class EditOwnedCardDialog {
     this.quantity.set(card.quantity);
     this.condition.set(card.condition);
     this.language.set(card.language);
+    this.collectionId.set(card.collectionId);
     this.error.set(null);
     this.busy.set(false);
     this.isOpen.set(true);
@@ -167,10 +189,16 @@ export class EditOwnedCardDialog {
         quantity: this.quantity(),
         condition: this.condition(),
         language: this.language(),
+        ...(this.collectionId() !== card.collectionId && { collectionId: this.collectionId() }),
       });
-      const key = result.merged ? 'edit.merged' : 'edit.saved';
+      const moved = this.collectionId() !== card.collectionId && !result.merged;
+      const key = result.merged ? 'edit.merged' : moved ? 'edit.moved' : 'edit.saved';
       this.status.announce(
-        this.transloco.translate(key, { name: card.cardName, total: result.card.quantity }),
+        this.transloco.translate(key, {
+          name: card.cardName,
+          total: result.card.quantity,
+          collection: this.store.collections().find((c) => c.id === this.collectionId())?.name,
+        }),
       );
       this.dialog().close('saved');
     } catch (error) {

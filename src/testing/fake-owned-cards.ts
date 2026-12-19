@@ -1,6 +1,7 @@
 import { Provider } from '@angular/core';
 import {
   AddOwnedCardInput,
+  Collection,
   CollectionPage,
   CollectionQuery,
   CollectionSummary,
@@ -11,9 +12,12 @@ import {
 } from '../app/collection/owned-card.model';
 import { OwnedCardsError, OwnedCardsRepository } from '../app/collection/owned-cards.repository';
 
+export const DEFAULT_COLLECTION = 'c-default';
+
 export function ownedCard(over: Partial<OwnedCard> = {}): OwnedCard {
   return {
     id: 'row-x',
+    collectionId: DEFAULT_COLLECTION,
     cardId: 'base1-4',
     language: 'en',
     condition: 'near_mint',
@@ -33,6 +37,7 @@ export function ownedCard(over: Partial<OwnedCard> = {}): OwnedCard {
 function matches(card: OwnedCard, q: CollectionQuery): boolean {
   const text = q.text.trim().toLowerCase();
   return (
+    card.collectionId === (q.collectionId ?? DEFAULT_COLLECTION) &&
     (!text || card.cardName.toLowerCase().includes(text)) &&
     (!q.setId || card.setId === q.setId) &&
     (!q.condition || card.condition === q.condition) &&
@@ -51,6 +56,8 @@ function compare(q: CollectionQuery) {
         return a.setName.localeCompare(b.setName) || a.cardName.localeCompare(b.cardName);
       case 'quantity':
         return b.quantity - a.quantity || a.cardName.localeCompare(b.cardName);
+      case 'manual':
+        return 0; // Array.sort is stable, so rows keep the order they hold in `rows`.
       default:
         return b.updatedAt.localeCompare(a.updatedAt);
     }
@@ -60,6 +67,10 @@ function compare(q: CollectionQuery) {
 /** In-memory Collection that filters, sorts, pages and merges like the real one. */
 export class FakeOwnedCards extends OwnedCardsRepository {
   rows: OwnedCard[] = [];
+  collections: Collection[] = [
+    { id: DEFAULT_COLLECTION, name: 'default', isDefault: true, entries: 0 },
+  ];
+  readonly reordered: { id: string; afterId: string | null }[] = [];
   addImpl: ((input: AddOwnedCardInput) => Promise<OwnedCard>) | null = null;
   listImpl:
     | ((q: CollectionQuery, page: { offset: number; limit: number }) => Promise<CollectionPage>)
@@ -74,8 +85,10 @@ export class FakeOwnedCards extends OwnedCardsRepository {
     this.added.push(input);
     if (this.addImpl) return this.addImpl(input);
     const { card } = input;
+    const collectionId = input.collectionId ?? DEFAULT_COLLECTION;
     const existing = this.rows.find(
       (r) =>
+        r.collectionId === collectionId &&
         r.cardId === card.id &&
         r.language === input.language &&
         r.condition === input.condition &&
@@ -87,6 +100,7 @@ export class FakeOwnedCards extends OwnedCardsRepository {
     }
     const row = ownedCard({
       id: `row-${++this.seq}`,
+      collectionId,
       cardId: card.id,
       language: input.language,
       condition: input.condition,
@@ -127,15 +141,25 @@ export class FakeOwnedCards extends OwnedCardsRepository {
     return { entries: hit.length, copies: hit.reduce((sum, r) => sum + r.quantity, 0) };
   }
 
-  override async listSets(): Promise<SetOption[]> {
-    const sets = new Map(this.rows.map((r) => [r.setId, r.setName]));
+  private inCollection(collectionId: string | null): OwnedCard[] {
+    return this.rows.filter((r) => r.collectionId === (collectionId ?? DEFAULT_COLLECTION));
+  }
+
+  override async listSets(collectionId: string | null): Promise<SetOption[]> {
+    const sets = new Map(this.inCollection(collectionId).map((r) => [r.setId, r.setName]));
     return [...sets]
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  override async listRarities(): Promise<string[]> {
-    return [...new Set(this.rows.map((r) => r.rarity).filter((r): r is string => !!r))].sort();
+  override async listRarities(collectionId: string | null): Promise<string[]> {
+    return [
+      ...new Set(
+        this.inCollection(collectionId)
+          .map((r) => r.rarity)
+          .filter((r): r is string => !!r),
+      ),
+    ].sort();
   }
 
   override async update(id: string, patch: OwnedCardUpdate): Promise<UpdateResult> {
@@ -143,24 +167,69 @@ export class FakeOwnedCards extends OwnedCardsRepository {
     const row = this.rows.find((r) => r.id === id);
     if (!row) throw new OwnedCardsError('not-found');
     const quantity = patch.quantity ?? row.quantity;
-    const target = patch.condition
-      ? this.rows.find(
-          (r) =>
-            r.id !== id &&
-            r.cardId === row.cardId &&
-            r.language === row.language &&
-            r.finish === row.finish &&
-            r.condition === patch.condition,
-        )
-      : undefined;
+    const collectionId = patch.collectionId ?? row.collectionId;
+    const target =
+      patch.condition || collectionId !== row.collectionId
+        ? this.rows.find(
+            (r) =>
+              r.id !== id &&
+              r.collectionId === collectionId &&
+              r.cardId === row.cardId &&
+              r.language === row.language &&
+              r.finish === row.finish &&
+              r.condition === (patch.condition ?? row.condition),
+          )
+        : undefined;
     if (target) {
       target.quantity += quantity;
       this.rows = this.rows.filter((r) => r.id !== id);
       return { card: structuredClone(target), merged: true };
     }
     row.quantity = quantity;
+    row.collectionId = collectionId;
     if (patch.condition) row.condition = patch.condition;
     return { card: structuredClone(row), merged: false };
+  }
+
+  override async listCollections(): Promise<Collection[]> {
+    return this.collections.map((c) => ({
+      ...c,
+      entries: this.rows.filter((r) => r.collectionId === c.id).length,
+    }));
+  }
+
+  override async createCollection(name: string): Promise<Collection> {
+    if (this.collections.some((c) => c.name.toLowerCase() === name.toLowerCase()))
+      throw new OwnedCardsError('name-taken');
+    const created = { id: `c-${++this.seq}`, name, isDefault: false, entries: 0 };
+    this.collections.push(created);
+    return { ...created };
+  }
+
+  override async renameCollection(id: string, name: string): Promise<Collection> {
+    const found = this.collections.find((c) => c.id === id);
+    if (!found) throw new OwnedCardsError('not-found');
+    if (this.collections.some((c) => c.id !== id && c.name.toLowerCase() === name.toLowerCase()))
+      throw new OwnedCardsError('name-taken');
+    found.name = name;
+    return { ...found };
+  }
+
+  override async deleteCollection(id: string): Promise<void> {
+    const found = this.collections.find((c) => c.id === id);
+    if (!found) throw new OwnedCardsError('not-found');
+    if (found.isDefault) throw new OwnedCardsError('default-collection');
+    this.collections = this.collections.filter((c) => c.id !== id);
+    this.rows = this.rows.filter((r) => r.collectionId !== id);
+  }
+
+  override async reorder(id: string, afterId: string | null): Promise<void> {
+    this.reordered.push({ id, afterId });
+    const row = this.rows.find((r) => r.id === id);
+    if (!row) throw new OwnedCardsError('not-found');
+    this.rows = this.rows.filter((r) => r.id !== id);
+    const at = afterId === null ? 0 : this.rows.findIndex((r) => r.id === afterId) + 1;
+    this.rows.splice(at, 0, row);
   }
 
   override async remove(id: string): Promise<void> {

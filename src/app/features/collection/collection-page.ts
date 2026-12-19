@@ -9,7 +9,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { GrButton } from '@grass-ds/angular';
 import { GrTextField } from '@grass-ds/angular/text-field';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Finish, cardImageUrl } from '../../catalog/card.model';
 import { CollectionStore } from '../../collection/collection.store';
 import {
@@ -19,13 +19,17 @@ import {
   CardLanguage,
   CollectionSort,
   Condition,
+  OwnedCard,
 } from '../../collection/owned-card.model';
+import { OwnedCardsError } from '../../collection/owned-cards.repository';
 import { LanguageService } from '../../core/i18n/language.service';
 import { CardImage } from '../../shared/ui/card-image/card-image';
 import { SearchField } from '../../shared/ui/search-field/search-field';
+import { StatusService } from '../../shared/ui/status-region/status.service';
 import { Skeleton } from '../../shared/ui/skeleton/skeleton';
 import { Spinner } from '../../shared/ui/spinner/spinner';
 import { EditOwnedCardDialog } from './edit/edit-owned-card-dialog';
+import { CollectionDialog } from './manage/collection-dialog';
 import { RemoveOwnedCardDialog } from './remove/remove-owned-card-dialog';
 
 const VIEWS = ['list', 'grid'] as const;
@@ -55,6 +59,7 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
     GrTextField,
     EditOwnedCardDialog,
     RemoveOwnedCardDialog,
+    CollectionDialog,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -70,6 +75,59 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
             }
           }
           <p>{{ 'pwa.writeDisabled' | transloco }}</p>
+        </section>
+      }
+
+      @if (store.status() === 'loaded' && store.collection(); as current) {
+        <section class="gr-stack" [attr.aria-label]="'collections.label' | transloco">
+          <div class="gr-field">
+            <label class="gr-field__label" for="collection-select">{{
+              'collections.label' | transloco
+            }}</label>
+            <select
+              grTextField
+              id="collection-select"
+              [disabled]="store.cachedAt() !== null"
+              (change)="store.selectCollection($any($event.target).value)"
+            >
+              @for (c of store.collections(); track c.id) {
+                <option [value]="c.id" [selected]="c.id === current.id">
+                  {{ c.name }} ({{ c.entries }})
+                </option>
+              }
+            </select>
+          </div>
+          <div class="pb-owned__actions">
+            <button
+              grButton
+              variant="secondary"
+              type="button"
+              [disabled]="!store.online()"
+              (click)="manage().openFor('create')"
+            >
+              {{ 'collections.create.open' | transloco }}
+            </button>
+            <button
+              grButton
+              variant="secondary"
+              type="button"
+              [disabled]="!store.online()"
+              (click)="manage().openFor('rename', current)"
+            >
+              {{ 'collections.rename.open' | transloco }}
+            </button>
+            @if (!current.isDefault) {
+              <button
+                grButton
+                variant="secondary"
+                type="button"
+                [disabled]="!store.online()"
+                (click)="manage().openFor('delete', current)"
+              >
+                {{ 'collections.delete.open' | transloco }}
+              </button>
+            }
+          </div>
         </section>
       }
 
@@ -303,6 +361,32 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
                           <li>{{ 'finish.' + owned.finish | transloco }}</li>
                         </ul>
                         <div class="pb-owned__actions">
+                          @if (store.reorderable()) {
+                            <button
+                              grButton
+                              variant="secondary"
+                              type="button"
+                              [disabled]="!store.online() || $first"
+                              [attr.aria-label]="
+                                ('collections.moveUp' | transloco) + ': ' + owned.cardName
+                              "
+                              (click)="reorder(owned, 'up')"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              grButton
+                              variant="secondary"
+                              type="button"
+                              [disabled]="!store.online() || $last"
+                              [attr.aria-label]="
+                                ('collections.moveDown' | transloco) + ': ' + owned.cardName
+                              "
+                              (click)="reorder(owned, 'down')"
+                            >
+                              ↓
+                            </button>
+                          }
                           <button
                             grButton
                             variant="secondary"
@@ -370,11 +454,14 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
     </div>
     <pb-edit-owned-card-dialog />
     <pb-remove-owned-card-dialog />
+    <pb-collection-dialog />
   `,
 })
 export class CollectionPage {
   protected readonly store = inject(CollectionStore);
   private readonly language = inject(LanguageService);
+  private readonly status = inject(StatusService);
+  private readonly transloco = inject(TranslocoService);
   /** When the copy on screen was saved, in the app language; null while the data is live. */
   protected readonly savedAt = computed(() => {
     const at = this.store.cachedAt();
@@ -387,6 +474,7 @@ export class CollectionPage {
   });
   protected readonly edit = viewChild.required(EditOwnedCardDialog);
   protected readonly remove = viewChild.required(RemoveOwnedCardDialog);
+  protected readonly manage = viewChild.required(CollectionDialog);
 
   protected readonly views = VIEWS;
   protected readonly view = signal<CollectionView>(readView());
@@ -425,6 +513,15 @@ export class CollectionPage {
       localStorage.setItem(VIEW_KEY, view);
     } catch {
       // Private mode: the choice just isn't remembered.
+    }
+  }
+
+  protected async reorder(owned: OwnedCard, direction: 'up' | 'down'): Promise<void> {
+    try {
+      await this.store.move(owned, direction);
+    } catch (error) {
+      const code = error instanceof OwnedCardsError ? error.code : 'unknown';
+      this.status.announce(this.transloco.translate(`collection.errors.${code}`));
     }
   }
 

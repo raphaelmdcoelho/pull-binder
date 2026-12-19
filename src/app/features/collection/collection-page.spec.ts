@@ -49,6 +49,31 @@ async function setup(fake: FakeOwnedCards) {
 }
 
 describe('CollectionPage', () => {
+  it('switches collections, shows reorder buttons only in manual order, and hides delete for the default', async () => {
+    const fake = new FakeOwnedCards();
+    fake.collections.push({ id: 'c-box', name: 'Box', isDefault: false, entries: 0 });
+    fake.rows = [
+      ownedCard({ id: 'a', cardName: 'A' }),
+      ownedCard({ id: 'b', cardName: 'B' }),
+      ownedCard({ id: 'x', cardName: 'In box', collectionId: 'c-box' }),
+    ];
+    const { el, select, button } = await setup(fake);
+    expect(el.querySelector('#collection-select')?.textContent).toContain('default (2)');
+    expect(button('Delete')).toBeUndefined();
+    expect(button('↑')).toBeUndefined();
+
+    await select('sort', 'manual');
+    expect(el.querySelectorAll('button[aria-label^="Move up"]')).toHaveLength(2);
+    expect(el.querySelector<HTMLButtonElement>('button[aria-label^="Move up"]')?.disabled).toBe(
+      true,
+    );
+
+    await select('collection-select', 'c-box');
+    expect(el.textContent).toContain('In box');
+    expect(el.querySelectorAll('h2.gr-card__title')).toHaveLength(1);
+    expect(button('Delete')).toBeTruthy();
+  });
+
   it('shows the empty state with a link to search and no filter controls', async () => {
     const { el } = await setup(new FakeOwnedCards());
     expect(el.textContent).toContain('No cards yet');
