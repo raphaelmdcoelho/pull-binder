@@ -37,7 +37,7 @@ import { Skeleton } from '../skeleton/skeleton';
       />
     } @else {
       <div class="pb-card-image__fallback" role="img" [attr.aria-label]="alt()">
-        <span aria-hidden="true">?</span>
+        <span aria-hidden="true">{{ alt() }}</span>
       </div>
     }
   `,
