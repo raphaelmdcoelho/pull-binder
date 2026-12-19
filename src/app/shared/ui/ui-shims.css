@@ -441,6 +441,10 @@
   }
 
   /* Owned card row in the Collection */
+  .pb-view-toggle {
+    display: flex;
+    gap: var(--gr-space-2);
+  }
   .pb-owned-list {
     display: grid;
     gap: var(--gr-space-3);

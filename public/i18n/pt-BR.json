@@ -57,6 +57,11 @@
       "any": "Qualquer",
       "clear": "Limpar filtros"
     },
+    "view": {
+      "label": "Visualização",
+      "list": "Lista",
+      "grid": "Grade"
+    },
     "sort": {
       "label": "Ordenar por",
       "updated": "Atualizadas recentemente",
