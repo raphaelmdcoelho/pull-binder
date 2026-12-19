@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { GR_DIALOG, GrButton, GrDialog } from '@grass-ds/angular';
+import { GrTextField } from '@grass-ds/angular/text-field';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { CollectionStore } from '../../../collection/collection.store';
 import {
@@ -20,13 +21,12 @@ import {
 } from '../../../collection/owned-card.model';
 import { OwnedCardsError } from '../../../collection/owned-cards.repository';
 import { QuantityStepper } from '../../../shared/ui/quantity-stepper/quantity-stepper';
-import { PbSelect } from '../../../shared/ui/select/select';
 import { StatusService } from '../../../shared/ui/status-region/status.service';
 
 /** Changes the quantity, Condition and Language of one Owned card. Finish identifies it, so it stays fixed. */
 @Component({
   selector: 'pb-edit-owned-card-dialog',
-  imports: [GR_DIALOG, GrButton, TranslocoPipe, PbSelect, QuantityStepper],
+  imports: [GR_DIALOG, GrButton, TranslocoPipe, GrTextField, QuantityStepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gr-dialog size="sm" [(open)]="isOpen" [label]="'edit.title' | transloco">
@@ -59,7 +59,7 @@ import { StatusService } from '../../../shared/ui/status-region/status.service';
                   {{ 'edit.conditionHint' | transloco }}
                 </p>
                 <select
-                  pbSelect
+                  grTextField
                   id="edit-condition"
                   aria-describedby="edit-condition-hint"
                   (change)="condition.set($any($event.target).value)"
@@ -77,7 +77,7 @@ import { StatusService } from '../../../shared/ui/status-region/status.service';
                   'add.language' | transloco
                 }}</label>
                 <select
-                  pbSelect
+                  grTextField
                   id="edit-language"
                   (change)="language.set($any($event.target).value)"
                 >

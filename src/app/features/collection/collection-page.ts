@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { GrButton } from '@grass-ds/angular';
+import { GrTextField } from '@grass-ds/angular/text-field';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Finish, cardImageUrl } from '../../catalog/card.model';
 import { CollectionStore } from '../../collection/collection.store';
@@ -22,7 +23,6 @@ import {
 import { LanguageService } from '../../core/i18n/language.service';
 import { CardImage } from '../../shared/ui/card-image/card-image';
 import { SearchField } from '../../shared/ui/search-field/search-field';
-import { PbSelect } from '../../shared/ui/select/select';
 import { Skeleton } from '../../shared/ui/skeleton/skeleton';
 import { Spinner } from '../../shared/ui/spinner/spinner';
 import { EditOwnedCardDialog } from './edit/edit-owned-card-dialog';
@@ -52,7 +52,7 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
     Skeleton,
     Spinner,
     SearchField,
-    PbSelect,
+    GrTextField,
     EditOwnedCardDialog,
     RemoveOwnedCardDialog,
   ],
@@ -96,7 +96,7 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
                 'collection.filters.set' | transloco
               }}</label>
               <select
-                pbSelect
+                grTextField
                 id="f-set"
                 (change)="store.setSet($any($event.target).value || null)"
               >
@@ -114,7 +114,11 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
               <label class="gr-field__label" for="f-condition">{{
                 'add.condition' | transloco
               }}</label>
-              <select pbSelect id="f-condition" (change)="onCondition($any($event.target).value)">
+              <select
+                grTextField
+                id="f-condition"
+                (change)="onCondition($any($event.target).value)"
+              >
                 <option value="" [selected]="!store.filters().condition">
                   {{ 'collection.filters.any' | transloco }}
                 </option>
@@ -129,7 +133,7 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
               <label class="gr-field__label" for="f-language">{{
                 'add.language' | transloco
               }}</label>
-              <select pbSelect id="f-language" (change)="onLanguage($any($event.target).value)">
+              <select grTextField id="f-language" (change)="onLanguage($any($event.target).value)">
                 <option value="" [selected]="!store.filters().language">
                   {{ 'collection.filters.any' | transloco }}
                 </option>
@@ -142,7 +146,7 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
             </div>
             <div class="gr-field">
               <label class="gr-field__label" for="f-finish">{{ 'add.finish' | transloco }}</label>
-              <select pbSelect id="f-finish" (change)="onFinish($any($event.target).value)">
+              <select grTextField id="f-finish" (change)="onFinish($any($event.target).value)">
                 <option value="" [selected]="!store.filters().finish">
                   {{ 'collection.filters.any' | transloco }}
                 </option>
@@ -158,7 +162,7 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
                 'collection.filters.rarity' | transloco
               }}</label>
               <select
-                pbSelect
+                grTextField
                 id="f-rarity"
                 (change)="store.setRarity($any($event.target).value || null)"
               >
@@ -182,7 +186,7 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
           <label class="gr-field__label" for="sort">{{
             'collection.sort.label' | transloco
           }}</label>
-          <select pbSelect id="sort" (change)="onSort($any($event.target).value)">
+          <select grTextField id="sort" (change)="onSort($any($event.target).value)">
             @for (s of sorts; track s) {
               <option [value]="s" [selected]="s === store.sort()">
                 {{ 'collection.sort.' + s | transloco }}

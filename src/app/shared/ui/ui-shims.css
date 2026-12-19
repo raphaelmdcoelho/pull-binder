@@ -124,47 +124,6 @@
     stroke-linejoin: round;
   }
 
-  /* Gap 3: select (native, restyled like .gr-text-field) */
-  .pb-select {
-    appearance: none;
-    inline-size: 100%;
-    box-sizing: border-box;
-    min-block-size: 2.75rem;
-    padding-block: var(--gr-text-field-padding-block);
-    padding-inline: var(--gr-text-field-padding-inline) calc(var(--gr-space-8));
-    font: inherit;
-    color: var(--gr-text-field-foreground);
-    background-color: var(--gr-text-field-background);
-    background-image:
-      linear-gradient(45deg, transparent 50%, currentColor 50%),
-      linear-gradient(135deg, currentColor 50%, transparent 50%);
-    background-position:
-      calc(100% - 1.25rem) 50%,
-      calc(100% - 0.9rem) 50%;
-    background-size:
-      0.35rem 0.35rem,
-      0.35rem 0.35rem;
-    background-repeat: no-repeat;
-    border: var(--gr-border-width) solid var(--gr-text-field-border);
-    border-radius: var(--gr-text-field-radius);
-  }
-  .pb-select:hover {
-    border-color: var(--gr-text-field-border-hover);
-  }
-  .pb-select:focus-visible {
-    outline: var(--gr-border-focus-width) solid var(--gr-color-focus-ring);
-    outline-offset: 1px;
-    border-color: var(--gr-text-field-border-focus);
-  }
-  .pb-select:disabled {
-    color: var(--gr-text-field-foreground-disabled);
-    background-color: var(--gr-text-field-background-disabled);
-    border-color: var(--gr-text-field-border-disabled);
-  }
-  .pb-select[aria-invalid='true'] {
-    border-color: var(--gr-text-field-border-invalid);
-  }
-
   /* Gap 4: search field */
   .pb-search {
     position: relative;
