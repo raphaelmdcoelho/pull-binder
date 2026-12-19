@@ -57,6 +57,11 @@
       "any": "Any",
       "clear": "Clear filters"
     },
+    "view": {
+      "label": "View",
+      "list": "List",
+      "grid": "Grid"
+    },
     "sort": {
       "label": "Sort by",
       "updated": "Recently updated",
