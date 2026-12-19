@@ -101,6 +101,8 @@
     }
   },
   "card": {
+    "zoom": "Zoom in on {{name}}",
+    "zoomClose": "Close",
     "back": "Back to search",
     "information": "Card information",
     "set": "Set",

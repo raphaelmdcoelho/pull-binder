@@ -296,6 +296,23 @@
     margin-inline: auto;
     perspective: 700px;
   }
+  .pb-tilt__zoom {
+    display: block;
+    inline-size: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: zoom-in;
+  }
+  .pb-zoom {
+    display: grid;
+    place-items: center;
+  }
+  .pb-zoom__img {
+    max-inline-size: 100%;
+    max-block-size: 75vh;
+    border-radius: var(--gr-corner-md);
+  }
   .pb-tilt .pb-card-image {
     transform: rotateX(calc(var(--pb-tilt-y, 0) * -18deg))
       rotateY(calc(var(--pb-tilt-x, 0) * 18deg));
