@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   inject,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
@@ -161,6 +162,9 @@ export class AddOwnedCardDialog {
   private readonly collection = inject(CollectionStore);
   private readonly language$ = inject(LanguageService);
   private readonly status = inject(StatusService);
+
+  /** Fires after a copy was saved. */
+  readonly added = output<void>();
   private readonly transloco = inject(TranslocoService);
 
   protected readonly conditions = CONDITIONS;
@@ -226,6 +230,7 @@ export class AddOwnedCardDialog {
         quantity: this.quantity(),
       });
       this.collection.markStale();
+      this.added.emit();
       this.status.announce(
         this.transloco.translate('add.added', {
           count: this.quantity(),
