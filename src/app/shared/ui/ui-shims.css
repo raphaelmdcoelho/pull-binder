@@ -34,6 +34,10 @@
     font-weight: var(--gr-text-weight-heading);
     line-height: var(--gr-text-line-height-heading);
   }
+  .pb-app-shell__user {
+    margin: 0 0 0 auto;
+    font-size: var(--gr-text-size-body-sm, 0.875rem);
+  }
   .pb-app-shell__main {
     padding-block: var(--gr-space-4);
     padding-inline: max(var(--gr-layout-gutter), env(safe-area-inset-left))
