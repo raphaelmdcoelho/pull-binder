@@ -18,6 +18,10 @@ test.beforeEach(async ({ page }) => {
     if (signedIn.has(page) === false)
       return route.fulfill({ status: 401, json: { error: 'unauthenticated' } });
     if (pathname === '/api/session') return route.fulfill({ json: USER });
+    if (pathname === '/api/collections')
+      return route.fulfill({
+        json: [{ id: 'c1', name: 'default', isDefault: true, entries: 0 }],
+      });
     if (pathname.endsWith('/summary')) return route.fulfill({ json: { entries: 0, copies: 0 } });
     return route.fulfill({ json: pathname.endsWith('/sets') ? [] : { items: [], hasMore: false } });
   });
