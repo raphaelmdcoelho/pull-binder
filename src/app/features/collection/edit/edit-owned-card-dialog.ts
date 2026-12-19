@@ -11,6 +11,8 @@ import { GR_DIALOG, GrButton, GrDialog } from '@grass-ds/angular';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { CollectionStore } from '../../../collection/collection.store';
 import {
+  CARD_LANGUAGES,
+  CardLanguage,
   CONDITIONS,
   Condition,
   MAX_QUANTITY,
@@ -21,7 +23,7 @@ import { QuantityStepper } from '../../../shared/ui/quantity-stepper/quantity-st
 import { PbSelect } from '../../../shared/ui/select/select';
 import { StatusService } from '../../../shared/ui/status-region/status.service';
 
-/** Changes the quantity and Condition of one Owned card. Language and Finish identify it, so they stay fixed. */
+/** Changes the quantity, Condition and Language of one Owned card. Finish identifies it, so it stays fixed. */
 @Component({
   selector: 'pb-edit-owned-card-dialog',
   imports: [GR_DIALOG, GrButton, TranslocoPipe, PbSelect, QuantityStepper],
@@ -39,9 +41,7 @@ import { StatusService } from '../../../shared/ui/status-region/status.service';
                 <strong>{{ c.cardName }}</strong>
                 <span class="gr-text-muted"> · {{ c.setName }} · #{{ c.cardNumber }}</span>
               </p>
-              <p class="gr-text-muted">
-                {{ 'language.' + c.language | transloco }} · {{ 'finish.' + c.finish | transloco }}
-              </p>
+              <p class="gr-text-muted">{{ 'finish.' + c.finish | transloco }}</p>
 
               <pb-quantity-stepper
                 [label]="'add.quantity' | transloco"
@@ -67,6 +67,23 @@ import { StatusService } from '../../../shared/ui/status-region/status.service';
                   @for (o of conditions; track o) {
                     <option [value]="o" [selected]="o === condition()">
                       {{ 'condition.' + o | transloco }}
+                    </option>
+                  }
+                </select>
+              </div>
+
+              <div class="gr-field">
+                <label class="gr-field__label" for="edit-language">{{
+                  'add.language' | transloco
+                }}</label>
+                <select
+                  pbSelect
+                  id="edit-language"
+                  (change)="language.set($any($event.target).value)"
+                >
+                  @for (l of languages; track l) {
+                    <option [value]="l" [selected]="l === language()">
+                      {{ 'language.' + l | transloco }}
                     </option>
                   }
                 </select>
@@ -105,6 +122,7 @@ export class EditOwnedCardDialog {
   private readonly transloco = inject(TranslocoService);
 
   protected readonly conditions = CONDITIONS;
+  protected readonly languages = CARD_LANGUAGES;
   protected readonly maxQuantity = MAX_QUANTITY;
 
   protected readonly isOpen = signal(false);
@@ -113,16 +131,23 @@ export class EditOwnedCardDialog {
   protected readonly error = signal<string | null>(null);
   protected readonly quantity = signal(1);
   protected readonly condition = signal<Condition>('near_mint');
+  protected readonly language = signal<CardLanguage>('en');
 
   protected readonly changed = computed(() => {
     const c = this.card();
-    return !!c && (this.quantity() !== c.quantity || this.condition() !== c.condition);
+    return (
+      !!c &&
+      (this.quantity() !== c.quantity ||
+        this.condition() !== c.condition ||
+        this.language() !== c.language)
+    );
   });
 
   openFor(card: OwnedCard): void {
     this.card.set(card);
     this.quantity.set(card.quantity);
     this.condition.set(card.condition);
+    this.language.set(card.language);
     this.error.set(null);
     this.busy.set(false);
     this.isOpen.set(true);
@@ -141,6 +166,7 @@ export class EditOwnedCardDialog {
       const result = await this.store.update(card, {
         quantity: this.quantity(),
         condition: this.condition(),
+        language: this.language(),
       });
       const key = result.merged ? 'edit.merged' : 'edit.saved';
       this.status.announce(

@@ -140,6 +140,24 @@ test('rarity is stored with the card, filters the list and feeds the options', a
   assert.deepEqual(options, ['Common', 'Rare Holo']);
 });
 
+test('changing the language updates the card, or merges with the same card in that language', async () => {
+  const cookie = await signIn({ sub: '9', email: 'l@test', name: 'Li' });
+  const a = await (await add(cookie, { quantity: 2 })).json();
+  const b = await (await add(cookie, { language: 'ja', quantity: 1 })).json();
+  const moved = await (
+    await call(cookie, 'PATCH', `/api/owned-cards/${a.id}`, { language: 'fr' })
+  ).json();
+  assert.equal(moved.merged, false);
+  assert.equal(moved.card.language, 'fr');
+  const res = await (
+    await call(cookie, 'PATCH', `/api/owned-cards/${b.id}`, { language: 'fr' })
+  ).json();
+  assert.equal(res.merged, true);
+  assert.equal(res.card.quantity, 3);
+  const bad = await call(cookie, 'PATCH', `/api/owned-cards/${a.id}`, { language: 'x' });
+  assert.equal(bad.status, 400);
+});
+
 test('filters, paging and deleting work, and one user never sees another user', async () => {
   const ann = await signIn({ sub: '4', email: 'd@test', name: 'Di' });
   await add(ann);

@@ -14,6 +14,8 @@ export interface CardSummary {
 export interface Card extends CardSummary {
   setId: string;
   setName: string;
+  /** Official card count of the set; absent on cards cached before it was read. */
+  setTotal?: number | null;
   rarity: string | null;
   illustrator: string | null;
   finishes: Finish[];
