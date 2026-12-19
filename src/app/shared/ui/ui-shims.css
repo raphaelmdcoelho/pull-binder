@@ -28,11 +28,9 @@
     gap: var(--gr-space-3);
     min-block-size: 3.5rem;
   }
-  .pb-app-shell__title {
-    margin: 0;
-    font-size: var(--gr-text-size-heading-3);
-    font-weight: var(--gr-text-weight-heading);
-    line-height: var(--gr-text-line-height-heading);
+  .pb-app-shell__logo {
+    block-size: 2.25rem;
+    inline-size: auto;
   }
   .pb-app-shell__user {
     margin: 0 0 0 auto;

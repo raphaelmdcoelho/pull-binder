@@ -12,7 +12,13 @@ import { AuthService } from '../../../core/auth/auth.service';
     <div class="pb-app-shell">
       <header class="pb-app-shell__header">
         <div class="pb-app-shell__bar">
-          <p class="pb-app-shell__title">{{ 'app.name' | transloco }}</p>
+          <img
+            class="pb-app-shell__logo"
+            src="brand/logo.png"
+            width="113"
+            height="96"
+            [alt]="'app.name' | transloco"
+          />
           @if (auth.displayName(); as name) {
             <p class="pb-app-shell__user">{{ name }}</p>
           }
