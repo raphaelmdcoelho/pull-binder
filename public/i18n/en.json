@@ -68,7 +68,8 @@
       "updated": "Recently updated",
       "name": "Name",
       "set": "Set",
-      "quantity": "Quantity"
+      "quantity": "Quantity",
+      "manual": "Manual order"
     },
     "filteredEmptyTitle": "No cards match",
     "filteredEmptyBody": "None of your cards match these filters.",
@@ -189,7 +190,8 @@
       "network": "Can't reach the server. Check your connection and try again.",
       "unknown": "Could not save the change. Try again.",
       "offline": "You're offline. Reconnect to make changes."
-    }
+    },
+    "moved": "Moved {{name}} to {{collection}}."
   },
   "remove": {
     "title": "Remove from collection?",
@@ -206,5 +208,41 @@
     "reload": "Reload",
     "later": "Later",
     "writeDisabled": "You're offline, so adding, editing and removing cards are paused until you reconnect."
+  },
+  "collections": {
+    "label": "Collection",
+    "name": "Name",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "create": {
+      "open": "New",
+      "title": "New collection",
+      "confirm": "Create",
+      "done": "Created the collection {{name}}."
+    },
+    "rename": {
+      "open": "Rename",
+      "title": "Rename collection",
+      "confirm": "Save",
+      "done": "Renamed the collection to {{name}}."
+    },
+    "delete": {
+      "open": "Delete",
+      "title": "Delete collection?",
+      "confirm": "Delete",
+      "body": "This deletes the collection {{name}} and the {{count}} cards in it.",
+      "permanent": "This cannot be undone. To keep the cards, move them to another collection first.",
+      "done": "Deleted the collection {{name}}."
+    },
+    "errors": {
+      "name-taken": "You already have a collection with that name.",
+      "default-collection": "The default collection cannot be deleted.",
+      "not-found": "That collection no longer exists. Refresh the page.",
+      "quantity-limit": "Something went wrong.",
+      "unauthenticated": "Please log in again.",
+      "network": "Can't reach the server. Check your connection and try again.",
+      "offline": "You're offline. Reconnect to make changes.",
+      "unknown": "Something went wrong. Try again."
+    }
   }
 }

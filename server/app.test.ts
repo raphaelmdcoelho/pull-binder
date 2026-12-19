@@ -215,3 +215,90 @@ test('signing out, and Garmr signing the user out, end the session', async () =>
   assert.equal((await notice('sec')).status, 204);
   assert.equal((await call(again, 'GET', '/api/session')).status, 401);
 });
+
+test('collections: a default one exists, names are unique, only others can be deleted', async () => {
+  const cookie = await signIn({ sub: '8', email: 'h@test', name: 'Hal' });
+  const first = await (await call(cookie, 'GET', '/api/collections')).json();
+  assert.deepEqual(
+    first.map((c: { name: string; isDefault: boolean }) => [c.name, c.isDefault]),
+    [['default', true]],
+  );
+  const trades = await (
+    await call(cookie, 'POST', '/api/collections', { name: ' Trades ' })
+  ).json();
+  assert.equal(trades.name, 'Trades');
+  assert.equal((await call(cookie, 'POST', '/api/collections', { name: 'trades' })).status, 409);
+  assert.equal((await call(cookie, 'POST', '/api/collections', { name: '  ' })).status, 400);
+  const renamed = await call(cookie, 'PATCH', `/api/collections/${trades.id}`, { name: 'Swaps' });
+  assert.equal((await renamed.json()).name, 'Swaps');
+  assert.equal((await call(cookie, 'DELETE', `/api/collections/${first[0].id}`)).status, 422);
+
+  const other = await signIn({ sub: '9', email: 'i@test', name: 'Ivy' });
+  assert.equal(
+    (await call(other, 'PATCH', `/api/collections/${trades.id}`, { name: 'x' })).status,
+    404,
+  );
+  assert.equal((await call(other, 'DELETE', `/api/collections/${trades.id}`)).status, 404);
+  assert.equal((await add(other, { collectionId: trades.id })).status, 404);
+
+  await add(cookie, { collectionId: trades.id });
+  assert.equal((await call(cookie, 'DELETE', `/api/collections/${trades.id}`)).status, 204);
+  const rest = await (await call(cookie, 'GET', '/api/owned-cards/summary')).json();
+  assert.deepEqual(rest, { entries: 0, copies: 0 });
+});
+
+test('cards are kept per collection and moving one merges with its twin', async () => {
+  const cookie = await signIn({ sub: '20', email: 'j@test', name: 'Jo' });
+  const box = await (await call(cookie, 'POST', '/api/collections', { name: 'Box' })).json();
+  const inDefault = await (await add(cookie, { quantity: 2 })).json();
+  const inBox = await (await add(cookie, { quantity: 1, collectionId: box.id })).json();
+  assert.notEqual(inDefault.id, inBox.id);
+  const summary = (q: string) =>
+    call(cookie, 'GET', `/api/owned-cards/summary${q}`).then((r) => r.json());
+  assert.deepEqual(await summary(''), { entries: 1, copies: 2 });
+  assert.deepEqual(await summary(`?collectionId=${box.id}`), { entries: 1, copies: 1 });
+
+  const moved = await (
+    await call(cookie, 'PATCH', `/api/owned-cards/${inDefault.id}`, { collectionId: box.id })
+  ).json();
+  assert.equal(moved.merged, true);
+  assert.equal(moved.card.quantity, 3);
+  assert.deepEqual(await summary(''), { entries: 0, copies: 0 });
+
+  const alone = await (
+    await add(cookie, { card: { ...card, id: 'base1-6', name: 'Zapdos' } })
+  ).json();
+  const plain = await (
+    await call(cookie, 'PATCH', `/api/owned-cards/${alone.id}`, { collectionId: box.id })
+  ).json();
+  assert.deepEqual([plain.merged, plain.card.collectionId], [false, box.id]);
+  assert.equal(
+    (await call(cookie, 'PATCH', `/api/owned-cards/${alone.id}`, { collectionId: 'nope' })).status,
+    404,
+  );
+});
+
+test('manual order: a card is placed after another, and survives paging', async () => {
+  const cookie = await signIn({ sub: '21', email: 'k@test', name: 'Kai' });
+  const ids: string[] = [];
+  for (const name of ['A', 'B', 'C']) {
+    ids.push((await (await add(cookie, { card: { ...card, id: `x-${name}`, name } })).json()).id);
+  }
+  const names = async () =>
+    (await (await call(cookie, 'GET', '/api/owned-cards?sort=manual')).json()).items.map(
+      (c: { cardName: string }) => c.cardName,
+    );
+  assert.deepEqual(await names(), ['A', 'B', 'C']);
+  assert.equal(
+    (await call(cookie, 'PUT', `/api/owned-cards/${ids[2]}/order`, { afterId: null })).status,
+    204,
+  );
+  assert.deepEqual(await names(), ['C', 'A', 'B']);
+  await call(cookie, 'PUT', `/api/owned-cards/${ids[2]}/order`, { afterId: ids[0] });
+  assert.deepEqual(await names(), ['A', 'C', 'B']);
+  assert.equal(
+    (await call(cookie, 'PUT', `/api/owned-cards/${ids[0]}/order`, { afterId: 'nope' })).status,
+    404,
+  );
+  assert.equal((await call(cookie, 'PUT', `/api/owned-cards/${ids[0]}/order`, {})).status, 400);
+});

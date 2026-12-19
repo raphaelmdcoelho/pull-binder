@@ -14,7 +14,8 @@ const FINISHES = ['normal', 'holo', 'reverse_holo', 'other'];
 const LANGUAGE = /^[a-z]{2}(-[a-z]{2})?$/;
 export const MAX_QUANTITY = 9999;
 
-export type CardsErrorCode = 'bad-request' | 'quantity-limit' | 'not-found';
+export type CardsErrorCode =
+  'bad-request' | 'quantity-limit' | 'not-found' | 'name-taken' | 'default-collection';
 export class CardsError extends Error {
   readonly code: CardsErrorCode;
   constructor(code: CardsErrorCode) {
@@ -28,6 +29,7 @@ type Row = Record<string, string | number | null>;
 function toCard(row: Row) {
   return {
     id: row['id'],
+    collectionId: row['collection_id'],
     cardId: row['card_id'],
     language: row['language'],
     condition: row['condition'],
@@ -42,6 +44,40 @@ function toCard(row: Row) {
     updatedAt: row['updated_at'],
   };
 }
+
+/** The user's default Collection, created on first use (it always exists and cannot be deleted). */
+export function defaultCollectionId(db: DatabaseSync, sub: string): string {
+  const found = db
+    .prepare('select id from collections where user_sub = ? and is_default = 1')
+    .get(sub) as { id: string } | undefined;
+  if (found) return found.id;
+  const id = randomUUID();
+  db.prepare(
+    "insert into collections (id, user_sub, name, is_default) values (?, ?, 'default', 1)",
+  ).run(id, sub);
+  return id;
+}
+
+/** The Collection a request means: the given id if it is the user's, else the default. */
+function collectionOf(db: DatabaseSync, sub: string, id: string | null | undefined): string {
+  if (id == null || id === '') return defaultCollectionId(db, sub);
+  const found = db
+    .prepare('select id from collections where id = ? and user_sub = ?')
+    .get(id, sub) as { id: string } | undefined;
+  if (!found) throw new CardsError('not-found');
+  return found.id;
+}
+
+const nextPosition = (db: DatabaseSync, collection: string): number =>
+  Number(
+    (
+      db
+        .prepare(
+          'select coalesce(max(position), -1) + 1 as p from owned_cards where collection_id = ?',
+        )
+        .get(collection) as { p: number }
+    ).p,
+  );
 
 const isText = (v: unknown, max = 200): v is string =>
   typeof v === 'string' && v.length > 0 && v.length <= max;
@@ -70,6 +106,8 @@ export function addCard(db: DatabaseSync, sub: string, body: Record<string, unkn
   ) {
     throw new CardsError('bad-request');
   }
+  if (body['collectionId'] !== undefined && !isText(body['collectionId']))
+    throw new CardsError('bad-request');
   const snapshot = [
     card['name'],
     optionalText(card['number']),
@@ -78,11 +116,12 @@ export function addCard(db: DatabaseSync, sub: string, body: Record<string, unkn
     card['setName'],
     optionalText(card['imageBase']),
   ];
-  const key = [sub, card['id'], language, condition, finish];
   return transaction(db, () => {
+    const collection = collectionOf(db, sub, body['collectionId'] as string | undefined);
+    const key = [collection, card['id'], language, condition, finish];
     const found = db
       .prepare(
-        'select id, quantity from owned_cards where user_sub = ? and card_id = ? and language = ? and condition = ? and finish = ?',
+        'select id, quantity from owned_cards where collection_id = ? and card_id = ? and language = ? and condition = ? and finish = ?',
       )
       .get(...(key as string[])) as { id: string; quantity: number } | undefined;
     const id = found?.id ?? randomUUID();
@@ -94,9 +133,18 @@ export function addCard(db: DatabaseSync, sub: string, body: Record<string, unkn
       ).run(found.quantity + quantity, ...(snapshot as string[]), id);
     } else {
       db.prepare(
-        `insert into owned_cards (id, user_sub, card_id, language, condition, finish, quantity,
-           card_name, card_number, rarity, set_id, set_name, image_url) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(id, ...(key as string[]), quantity, ...(snapshot as string[]));
+        `insert into owned_cards (id, user_sub, collection_id, position, card_id, language, condition,
+           finish, quantity, card_name, card_number, rarity, set_id, set_name, image_url)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        id,
+        sub,
+        collection,
+        nextPosition(db, collection),
+        ...(key.slice(1) as string[]),
+        quantity,
+        ...(snapshot as string[]),
+      );
     }
     return toCard(db.prepare('select * from owned_cards where id = ?').get(id) as Row);
   });
@@ -107,12 +155,17 @@ const ORDER: Record<string, string> = {
   name: 'card_name collate nocase, set_name collate nocase, card_number',
   set: 'set_name collate nocase, card_number, card_name collate nocase',
   quantity: 'quantity desc, card_name collate nocase',
+  manual: 'position',
 };
 
 /** The WHERE clause for a Collection query; always restricted to the user's own rows. */
-function filters(sub: string, q: URLSearchParams): { where: string; args: string[] } {
-  let where = 'user_sub = ?';
-  const args = [sub];
+function filters(
+  db: DatabaseSync,
+  sub: string,
+  q: URLSearchParams,
+): { where: string; args: string[] } {
+  let where = 'collection_id = ?';
+  const args = [collectionOf(db, sub, q.get('collectionId'))];
   const text = (q.get('text') ?? '').trim();
   if (text) {
     where += " and card_name like ? escape '\\'";
@@ -135,7 +188,7 @@ function filters(sub: string, q: URLSearchParams): { where: string; args: string
 }
 
 export function listCards(db: DatabaseSync, sub: string, q: URLSearchParams) {
-  const { where, args } = filters(sub, q);
+  const { where, args } = filters(db, sub, q);
   const limit = Math.min(Math.max(Number(q.get('limit') ?? 30) || 30, 1), 100);
   const offset = Math.max(Number(q.get('offset') ?? 0) || 0, 0);
   const order = ORDER[q.get('sort') ?? 'updated'] ?? ORDER['updated'];
@@ -147,7 +200,7 @@ export function listCards(db: DatabaseSync, sub: string, q: URLSearchParams) {
 }
 
 export function summarizeCards(db: DatabaseSync, sub: string, q: URLSearchParams) {
-  const { where, args } = filters(sub, q);
+  const { where, args } = filters(db, sub, q);
   const row = db
     .prepare(
       `select count(*) as entries, coalesce(sum(quantity), 0) as copies from owned_cards where ${where}`,
@@ -156,20 +209,20 @@ export function summarizeCards(db: DatabaseSync, sub: string, q: URLSearchParams
   return { entries: Number(row.entries), copies: Number(row.copies) };
 }
 
-export function listSets(db: DatabaseSync, sub: string) {
+export function listSets(db: DatabaseSync, sub: string, q: URLSearchParams) {
   return db
     .prepare(
-      'select distinct set_id as id, set_name as name from owned_cards where user_sub = ? order by set_name collate nocase',
+      'select distinct set_id as id, set_name as name from owned_cards where collection_id = ? order by set_name collate nocase',
     )
-    .all(sub);
+    .all(collectionOf(db, sub, q.get('collectionId')));
 }
 
-export function listRarities(db: DatabaseSync, sub: string): string[] {
+export function listRarities(db: DatabaseSync, sub: string, q: URLSearchParams): string[] {
   return db
     .prepare(
-      'select distinct rarity from owned_cards where user_sub = ? and rarity is not null order by rarity collate nocase',
+      'select distinct rarity from owned_cards where collection_id = ? and rarity is not null order by rarity collate nocase',
     )
-    .all(sub)
+    .all(collectionOf(db, sub, q.get('collectionId')))
     .map((r) => r['rarity'] as string);
 }
 
@@ -179,8 +232,9 @@ export function updateCard(
   id: string,
   body: Record<string, unknown>,
 ) {
-  const { quantity, condition, language } = body;
+  const { quantity, condition, language, collectionId } = body;
   if (
+    (collectionId !== undefined && !isText(collectionId)) ||
     (quantity !== undefined && !isQuantity(quantity)) ||
     (condition !== undefined && !CONDITIONS.includes(condition as string)) ||
     (language !== undefined && (typeof language !== 'string' || !LANGUAGE.test(language)))
@@ -196,17 +250,22 @@ export function updateCard(
     const touch = "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
     const nextCondition = (condition as string | undefined) ?? (row['condition'] as string);
     const nextLanguage = (language as string | undefined) ?? (row['language'] as string);
+    const nextCollection =
+      collectionId === undefined
+        ? (row['collection_id'] as string)
+        : collectionOf(db, sub, collectionId as string);
+    const moved = nextCollection !== row['collection_id'];
     const twin =
-      nextCondition !== row['condition'] || nextLanguage !== row['language']
+      moved || nextCondition !== row['condition'] || nextLanguage !== row['language']
         ? (db
             .prepare(
-              'select * from owned_cards where user_sub = ? and card_id = ? and language = ? and finish = ? and condition = ?',
+              'select * from owned_cards where collection_id = ? and card_id = ? and language = ? and finish = ? and condition = ?',
             )
-            .get(sub, row['card_id'], nextLanguage, row['finish'], nextCondition) as
+            .get(nextCollection, row['card_id'], nextLanguage, row['finish'], nextCondition) as
             Row | undefined)
         : undefined;
     if (twin) {
-      // The new Condition and Language already exist for this card and Finish: add the copies there.
+      // The target Collection, Condition and Language already hold this card and Finish: add the copies there.
       const total = (twin['quantity'] as number) + next;
       if (total > MAX_QUANTITY) throw new CardsError('quantity-limit');
       db.prepare(`update owned_cards set quantity = ?, ${touch} where id = ?`).run(
@@ -218,8 +277,15 @@ export function updateCard(
       return { card: toCard(merged), merged: true };
     }
     db.prepare(
-      `update owned_cards set quantity = ?, condition = ?, language = ?, ${touch} where id = ?`,
-    ).run(next, nextCondition, nextLanguage, id);
+      `update owned_cards set quantity = ?, condition = ?, language = ?, collection_id = ?, position = ?, ${touch} where id = ?`,
+    ).run(
+      next,
+      nextCondition,
+      nextLanguage,
+      nextCollection,
+      moved ? nextPosition(db, nextCollection) : (row['position'] as number),
+      id,
+    );
     return {
       card: toCard(db.prepare('select * from owned_cards where id = ?').get(id) as Row),
       merged: false,
@@ -232,4 +298,34 @@ export function removeCard(db: DatabaseSync, sub: string, id: string): void {
     .prepare('delete from owned_cards where id = ? and user_sub = ?')
     .run(id, sub);
   if (!changes) throw new CardsError('not-found');
+}
+
+/** Puts an Owned card right after `afterId` in its Collection's manual order (null = first). */
+export function reorderCard(
+  db: DatabaseSync,
+  sub: string,
+  id: string,
+  body: Record<string, unknown>,
+): void {
+  const after = body['afterId'];
+  if (after !== null && !isText(after)) throw new CardsError('bad-request');
+  transaction(db, () => {
+    const row = db
+      .prepare('select collection_id from owned_cards where id = ? and user_sub = ?')
+      .get(id, sub) as { collection_id: string } | undefined;
+    if (!row) throw new CardsError('not-found');
+    const ids = (
+      db
+        .prepare('select id from owned_cards where collection_id = ? order by position, id')
+        .all(row.collection_id) as { id: string }[]
+    )
+      .map((r) => r.id)
+      .filter((other) => other !== id);
+    const at = after === null ? 0 : ids.indexOf(after as string) + 1;
+    if (after !== null && at === 0) throw new CardsError('not-found');
+    ids.splice(at, 0, id);
+    // shortcut: rewrites every position of the Collection; fine for thousands of rows, use gaps beyond.
+    const set = db.prepare('update owned_cards set position = ? where id = ?');
+    ids.forEach((other, position) => set.run(position, other));
+  });
 }

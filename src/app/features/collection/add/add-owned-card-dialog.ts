@@ -125,6 +125,25 @@ type Phase = 'loading' | 'ready' | 'load-error';
                     </select>
                   </div>
 
+                  @if (store.collections().length > 1) {
+                    <div class="gr-field">
+                      <label class="gr-field__label" for="add-collection">{{
+                        'collections.label' | transloco
+                      }}</label>
+                      <select
+                        grTextField
+                        id="add-collection"
+                        (change)="pickedCollection.set($any($event.target).value)"
+                      >
+                        @for (o of store.collections(); track o.id) {
+                          <option [value]="o.id" [selected]="o.id === collectionId()">
+                            {{ o.name }}
+                          </option>
+                        }
+                      </select>
+                    </div>
+                  }
+
                   @if (!connectivity.online()) {
                     <p class="gr-text-muted" role="status">{{ 'pwa.writeDisabled' | transloco }}</p>
                   }
@@ -159,7 +178,7 @@ export class AddOwnedCardDialog {
   protected readonly connectivity = inject(ConnectivityService);
   private readonly catalog = inject(CatalogService);
   private readonly repository = inject(OwnedCardsRepository);
-  private readonly collection = inject(CollectionStore);
+  protected readonly store = inject(CollectionStore);
   private readonly language$ = inject(LanguageService);
   private readonly status = inject(StatusService);
 
@@ -182,6 +201,11 @@ export class AddOwnedCardDialog {
   protected readonly condition = signal<Condition>('near_mint');
   protected readonly language = signal<CardLanguage>('en');
   protected readonly finish = signal<Finish>('normal');
+  /** The user's pick; until then the Collection on screen (or the default one). */
+  protected readonly pickedCollection = signal<string | null>(null);
+  protected readonly collectionId = computed(
+    () => this.pickedCollection() ?? this.store.collection()?.id ?? '',
+  );
   protected readonly valid = computed(
     () => this.quantity() >= 1 && this.quantity() <= MAX_QUANTITY,
   );
@@ -192,6 +216,7 @@ export class AddOwnedCardDialog {
   openFor(target: Card | string): void {
     const id = ++this.openId;
     this.reset();
+    void this.store.ensureCollections();
     this.isOpen.set(true);
     if (typeof target !== 'string') {
       this.setCard(target);
@@ -228,8 +253,9 @@ export class AddOwnedCardDialog {
         condition: this.condition(),
         finish: this.finish(),
         quantity: this.quantity(),
+        collectionId: this.collectionId() || undefined,
       });
-      this.collection.markStale();
+      this.store.markStale();
       this.added.emit();
       this.status.announce(
         this.transloco.translate('add.added', {
@@ -255,6 +281,7 @@ export class AddOwnedCardDialog {
 
   private reset(): void {
     this.card.set(null);
+    this.pickedCollection.set(null);
     this.error.set(null);
     this.busy.set(false);
     this.quantity.set(1);
