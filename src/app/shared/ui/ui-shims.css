@@ -275,7 +275,7 @@
   }
   .pb-card-detail__media {
     display: grid;
-    gap: var(--gr-space-3);
+    gap: var(--gr-space-6);
     inline-size: min(100%, 16rem);
     margin-inline: auto;
   }
