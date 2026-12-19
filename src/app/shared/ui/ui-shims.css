@@ -271,7 +271,7 @@
   .pb-card-detail {
     display: grid;
     gap: var(--gr-space-4);
-    align-items: center;
+    align-items: start;
   }
   .pb-card-detail__media {
     display: grid;
@@ -284,6 +284,9 @@
   }
   .pb-card-detail__info {
     text-align: center;
+  }
+  .pb-card-detail__info > h2 {
+    margin-block-start: 0;
   }
   @media (min-width: 40rem) {
     .pb-card-detail {
