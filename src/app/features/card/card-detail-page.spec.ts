@@ -15,6 +15,7 @@ const card: Card = {
   imageBase: 'https://img.test/base1-4',
   setId: 'base1',
   setName: 'Base Set',
+  setTotal: 102,
   rarity: 'Rare',
   illustrator: null,
   finishes: ['holo', 'other'],
@@ -46,7 +47,10 @@ describe('CardDetailPage', () => {
     const fake = new FakeCatalog();
     fake.getCardImpl = async () => card;
     const el = await setup(fake);
-    expect(el.querySelector('h1')?.textContent).toBe('Charizard');
+    expect(el.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Charizard 4/102',
+    );
+    expect(el.querySelector('h2')?.textContent).toBe('Card information');
     expect(el.textContent).toContain('Base Set');
     expect(el.textContent?.replace(/\s+/g, ' ')).toContain('Holo, Other');
     expect(el.querySelector('img')?.getAttribute('src')).toBe('https://img.test/base1-4/high.webp');

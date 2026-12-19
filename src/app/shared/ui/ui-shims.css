@@ -271,7 +271,19 @@
   .pb-card-detail {
     display: grid;
     gap: var(--gr-space-4);
-    align-items: start;
+    align-items: center;
+  }
+  .pb-card-detail__media {
+    display: grid;
+    gap: var(--gr-space-3);
+    inline-size: min(100%, 16rem);
+    margin-inline: auto;
+  }
+  .pb-card-detail__media > button {
+    inline-size: 100%;
+  }
+  .pb-card-detail__info {
+    text-align: center;
   }
   @media (min-width: 40rem) {
     .pb-card-detail {
