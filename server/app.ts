@@ -11,9 +11,16 @@ import {
   listRarities,
   listSets,
   removeCard,
+  reorderCard,
   summarizeCards,
   updateCard,
 } from './cards.ts';
+import {
+  createCollection,
+  deleteCollection,
+  listCollections,
+  renameCollection,
+} from './collections.ts';
 import type { Oidc } from './oidc.ts';
 
 export interface AppOptions {
@@ -87,7 +94,13 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
   throw new CardsError('bad-request');
 }
 
-const STATUS = { 'bad-request': 400, 'not-found': 404, 'quantity-limit': 422 } as const;
+const STATUS = {
+  'bad-request': 400,
+  'not-found': 404,
+  'name-taken': 409,
+  'quantity-limit': 422,
+  'default-collection': 422,
+} as const;
 
 export function createApp(options: AppOptions): RequestListener {
   const { db, oidc, baseUrl, clientId, clientSecret, staticDir } = options;
@@ -203,9 +216,25 @@ export function createApp(options: AppOptions): RequestListener {
         return json(res, 200, summarizeCards(db, user.id, searchParams));
       }
       if (pathname === '/api/owned-cards/sets' && method === 'GET')
-        return json(res, 200, listSets(db, user.id));
+        return json(res, 200, listSets(db, user.id, searchParams));
       if (pathname === '/api/owned-cards/rarities' && method === 'GET')
-        return json(res, 200, listRarities(db, user.id));
+        return json(res, 200, listRarities(db, user.id, searchParams));
+      if (pathname === '/api/collections' && method === 'GET')
+        return json(res, 200, listCollections(db, user.id));
+      if (pathname === '/api/collections' && method === 'POST')
+        return json(res, 201, createCollection(db, user.id, await readJson(req)));
+      const collection = /^\/api\/collections\/([\w-]+)$/.exec(pathname);
+      if (collection && method === 'PATCH')
+        return json(res, 200, renameCollection(db, user.id, collection[1], await readJson(req)));
+      if (collection && method === 'DELETE') {
+        deleteCollection(db, user.id, collection[1]);
+        return json(res, 204);
+      }
+      const order = /^\/api\/owned-cards\/([\w-]+)\/order$/.exec(pathname);
+      if (order && method === 'PUT') {
+        reorderCard(db, user.id, order[1], await readJson(req));
+        return json(res, 204);
+      }
       const one = /^\/api\/owned-cards\/([\w-]+)$/.exec(pathname);
       if (one && method === 'PATCH')
         return json(res, 200, updateCard(db, user.id, one[1], await readJson(req)));
