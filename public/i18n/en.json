@@ -176,7 +176,7 @@
   },
   "edit": {
     "title": "Edit card",
-    "conditionHint": "If you already own this card in that condition, the copies are combined.",
+    "conditionHint": "If you already own this card in that condition and language, the copies are combined.",
     "save": "Save",
     "saving": "Saving",
     "saved": "Updated {{name}}. You now have {{total}}.",

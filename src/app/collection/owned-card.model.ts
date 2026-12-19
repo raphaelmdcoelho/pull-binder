@@ -120,11 +120,12 @@ export interface SetOption {
 export interface OwnedCardUpdate {
   quantity?: number;
   condition?: Condition;
+  language?: CardLanguage;
 }
 
 export interface UpdateResult {
   /** The Owned card as it is now; after a merge, the one the copies were added to. */
   card: OwnedCard;
-  /** True when the new Condition matched another Owned card and the two were combined. */
+  /** True when the new Condition or Language matched another Owned card and the two were combined. */
   merged: boolean;
 }
