@@ -54,6 +54,7 @@
     "filters": {
       "title": "Filters",
       "set": "Set",
+      "rarity": "Rarity",
       "any": "Any",
       "clear": "Clear filters"
     },

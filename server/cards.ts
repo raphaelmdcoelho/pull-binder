@@ -35,6 +35,7 @@ function toCard(row: Row) {
     quantity: row['quantity'],
     cardName: row['card_name'],
     cardNumber: row['card_number'],
+    rarity: row['rarity'],
     setId: row['set_id'],
     setName: row['set_name'],
     imageBase: row['image_url'],
@@ -72,6 +73,7 @@ export function addCard(db: DatabaseSync, sub: string, body: Record<string, unkn
   const snapshot = [
     card['name'],
     optionalText(card['number']),
+    optionalText(card['rarity']),
     card['setId'],
     card['setName'],
     optionalText(card['imageBase']),
@@ -87,13 +89,13 @@ export function addCard(db: DatabaseSync, sub: string, body: Record<string, unkn
     if (found) {
       if (found.quantity + quantity > MAX_QUANTITY) throw new CardsError('quantity-limit');
       db.prepare(
-        `update owned_cards set quantity = ?, card_name = ?, card_number = ?, set_id = ?, set_name = ?,
+        `update owned_cards set quantity = ?, card_name = ?, card_number = ?, rarity = ?, set_id = ?, set_name = ?,
            image_url = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') where id = ?`,
       ).run(found.quantity + quantity, ...(snapshot as string[]), id);
     } else {
       db.prepare(
         `insert into owned_cards (id, user_sub, card_id, language, condition, finish, quantity,
-           card_name, card_number, set_id, set_name, image_url) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           card_name, card_number, rarity, set_id, set_name, image_url) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(id, ...(key as string[]), quantity, ...(snapshot as string[]));
     }
     return toCard(db.prepare('select * from owned_cards where id = ?').get(id) as Row);
@@ -121,6 +123,7 @@ function filters(sub: string, q: URLSearchParams): { where: string; args: string
     ['condition', 'condition'],
     ['language', 'language'],
     ['finish', 'finish'],
+    ['rarity', 'rarity'],
   ] as const) {
     const value = q.get(param);
     if (value) {
@@ -159,6 +162,15 @@ export function listSets(db: DatabaseSync, sub: string) {
       'select distinct set_id as id, set_name as name from owned_cards where user_sub = ? order by set_name collate nocase',
     )
     .all(sub);
+}
+
+export function listRarities(db: DatabaseSync, sub: string): string[] {
+  return db
+    .prepare(
+      'select distinct rarity from owned_cards where user_sub = ? and rarity is not null order by rarity collate nocase',
+    )
+    .all(sub)
+    .map((r) => r['rarity'] as string);
 }
 
 export function updateCard(

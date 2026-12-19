@@ -126,6 +126,20 @@ test('changing the Condition to an existing one merges the two rows', async () =
   assert.equal(list.items.length, 1);
 });
 
+test('rarity is stored with the card, filters the list and feeds the options', async () => {
+  const cookie = await signIn({ sub: '10', email: 'r@test', name: 'Ro' });
+  await add(cookie, { card: { ...card, rarity: 'Rare Holo' } });
+  await add(cookie, { card: { ...card, id: 'base1-5', name: 'Blastoise', rarity: 'Common' } });
+  await add(cookie, { card: { ...card, id: 'base1-6', name: 'Plain', rarity: undefined } });
+  const holo = await (await call(cookie, 'GET', '/api/owned-cards?rarity=Rare%20Holo')).json();
+  assert.deepEqual(
+    holo.items.map((c: { cardName: string }) => c.cardName),
+    [card.name],
+  );
+  const options = await (await call(cookie, 'GET', '/api/owned-cards/rarities')).json();
+  assert.deepEqual(options, ['Common', 'Rare Holo']);
+});
+
 test('changing the language updates the card, or merges with the same card in that language', async () => {
   const cookie = await signIn({ sub: '9', email: 'l@test', name: 'Li' });
   const a = await (await add(cookie, { quantity: 2 })).json();

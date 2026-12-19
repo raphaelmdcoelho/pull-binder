@@ -54,6 +54,7 @@ export class CollectionStore {
   private readonly _hasMore = signal(false);
   private readonly _summary = signal<CollectionSummary | null>(null);
   private readonly _sets = signal<SetOption[]>([]);
+  private readonly _rarities = signal<string[]>([]);
   private readonly _cachedAt = signal<number | null>(null);
   private readonly _cachedPartial = signal(false);
 
@@ -69,6 +70,7 @@ export class CollectionStore {
   readonly hasMore = this._hasMore.asReadonly();
   readonly summary = this._summary.asReadonly();
   readonly sets = this._sets.asReadonly();
+  readonly rarities = this._rarities.asReadonly();
   readonly online = this.connectivity.online;
   /** Epoch ms of the saved copy being shown instead of live data, or null when the data is live. */
   readonly cachedAt = this._cachedAt.asReadonly();
@@ -134,16 +136,18 @@ export class CollectionStore {
       return;
     }
     try {
-      const [page, summary, sets] = await Promise.all([
+      const [page, summary, sets, rarities] = await Promise.all([
         this.repository.list(query, { offset: 0, limit: PAGE_SIZE }),
         this.repository.summarize(query),
         this.repository.listSets(),
+        this.repository.listRarities(),
       ]);
       if (id !== this.requestId) return;
       this._cards.set(page.items);
       this._hasMore.set(page.hasMore);
       this._summary.set(summary);
       this._sets.set(sets);
+      this._rarities.set(rarities);
       this._cachedAt.set(null);
       this._cachedPartial.set(false);
       this._status.set('loaded');
@@ -208,6 +212,10 @@ export class CollectionStore {
     return this.change(() => this._filters.update((f) => ({ ...f, finish })));
   }
 
+  setRarity(rarity: string | null): Promise<void> {
+    return this.change(() => this._filters.update((f) => ({ ...f, rarity })));
+  }
+
   setSort(sort: CollectionSort): Promise<void> {
     return this.change(() => this._sort.set(sort));
   }
@@ -266,6 +274,7 @@ export class CollectionStore {
     this._cards.set([]);
     this._summary.set(null);
     this._sets.set([]);
+    this._rarities.set([]);
     this._hasMore.set(false);
     this._cachedAt.set(null);
     this._cachedPartial.set(false);
@@ -298,6 +307,7 @@ export class CollectionStore {
   private async refreshSets(): Promise<void> {
     try {
       this._sets.set(await this.repository.listSets());
+      this._rarities.set(await this.repository.listRarities());
     } catch {
       // Keep the options we have.
     }
@@ -367,6 +377,9 @@ export class CollectionStore {
       hasActiveFilters(query) ? summarizeCards(cards) : (snapshot.summary ?? summarizeCards(cards)),
     );
     this._sets.set(snapshot.sets);
+    this._rarities.set(
+      [...new Set(snapshot.cards.map((c) => c.rarity).filter((r): r is string => !!r))].sort(),
+    );
     this._cachedAt.set(snapshot.savedAt);
     this._cachedPartial.set(snapshot.hasMore);
     this._status.set('loaded');
