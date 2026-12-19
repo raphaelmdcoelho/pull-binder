@@ -11,7 +11,13 @@ import { TranslocoPipe } from '@jsverse/transloco';
     <div class="pb-app-shell">
       <header class="pb-app-shell__header">
         <div class="gr-container pb-app-shell__bar">
-          <p class="pb-app-shell__title">{{ 'app.name' | transloco }}</p>
+          <img
+            class="pb-app-shell__logo"
+            src="brand/logo.png"
+            width="113"
+            height="96"
+            [alt]="'app.name' | transloco"
+          />
         </div>
         <ng-content select="[banner]" />
       </header>
