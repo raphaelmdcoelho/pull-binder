@@ -21,6 +21,7 @@ export function ownedCard(over: Partial<OwnedCard> = {}): OwnedCard {
     quantity: 1,
     cardName: 'Charizard',
     cardNumber: '4',
+    rarity: 'Rare Holo',
     setId: 'base1',
     setName: 'Base Set',
     imageBase: 'https://img.test/base1-4',
@@ -36,7 +37,8 @@ function matches(card: OwnedCard, q: CollectionQuery): boolean {
     (!q.setId || card.setId === q.setId) &&
     (!q.condition || card.condition === q.condition) &&
     (!q.language || card.language === q.language) &&
-    (!q.finish || card.finish === q.finish)
+    (!q.finish || card.finish === q.finish) &&
+    (!q.rarity || card.rarity === q.rarity)
   );
 }
 
@@ -92,6 +94,7 @@ export class FakeOwnedCards extends OwnedCardsRepository {
       quantity: input.quantity,
       cardName: card.name,
       cardNumber: card.number,
+      rarity: card.rarity,
       setId: card.setId,
       setName: card.setName,
       imageBase: card.imageBase,
@@ -129,6 +132,10 @@ export class FakeOwnedCards extends OwnedCardsRepository {
     return [...sets]
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  override async listRarities(): Promise<string[]> {
+    return [...new Set(this.rows.map((r) => r.rarity).filter((r): r is string => !!r))].sort();
   }
 
   override async update(id: string, patch: OwnedCardUpdate): Promise<UpdateResult> {

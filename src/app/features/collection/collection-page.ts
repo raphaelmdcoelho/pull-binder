@@ -1,6 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { GrButton } from '@grass-ds/angular';
+import { GrTextField } from '@grass-ds/angular/text-field';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Finish, cardImageUrl } from '../../catalog/card.model';
 import { CollectionStore } from '../../collection/collection.store';
@@ -15,11 +23,22 @@ import {
 import { LanguageService } from '../../core/i18n/language.service';
 import { CardImage } from '../../shared/ui/card-image/card-image';
 import { SearchField } from '../../shared/ui/search-field/search-field';
-import { PbSelect } from '../../shared/ui/select/select';
 import { Skeleton } from '../../shared/ui/skeleton/skeleton';
 import { Spinner } from '../../shared/ui/spinner/spinner';
 import { EditOwnedCardDialog } from './edit/edit-owned-card-dialog';
 import { RemoveOwnedCardDialog } from './remove/remove-owned-card-dialog';
+
+const VIEWS = ['list', 'grid'] as const;
+type CollectionView = (typeof VIEWS)[number];
+const VIEW_KEY = 'pb.collection.view';
+
+function readView(): CollectionView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'list';
+  } catch {
+    return 'list';
+  }
+}
 
 const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
 
@@ -33,7 +52,7 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
     Skeleton,
     Spinner,
     SearchField,
-    PbSelect,
+    GrTextField,
     EditOwnedCardDialog,
     RemoveOwnedCardDialog,
   ],
@@ -77,7 +96,7 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
                 'collection.filters.set' | transloco
               }}</label>
               <select
-                pbSelect
+                grTextField
                 id="f-set"
                 (change)="store.setSet($any($event.target).value || null)"
               >
@@ -95,7 +114,11 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
               <label class="gr-field__label" for="f-condition">{{
                 'add.condition' | transloco
               }}</label>
-              <select pbSelect id="f-condition" (change)="onCondition($any($event.target).value)">
+              <select
+                grTextField
+                id="f-condition"
+                (change)="onCondition($any($event.target).value)"
+              >
                 <option value="" [selected]="!store.filters().condition">
                   {{ 'collection.filters.any' | transloco }}
                 </option>
@@ -110,7 +133,7 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
               <label class="gr-field__label" for="f-language">{{
                 'add.language' | transloco
               }}</label>
-              <select pbSelect id="f-language" (change)="onLanguage($any($event.target).value)">
+              <select grTextField id="f-language" (change)="onLanguage($any($event.target).value)">
                 <option value="" [selected]="!store.filters().language">
                   {{ 'collection.filters.any' | transloco }}
                 </option>
@@ -123,7 +146,7 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
             </div>
             <div class="gr-field">
               <label class="gr-field__label" for="f-finish">{{ 'add.finish' | transloco }}</label>
-              <select pbSelect id="f-finish" (change)="onFinish($any($event.target).value)">
+              <select grTextField id="f-finish" (change)="onFinish($any($event.target).value)">
                 <option value="" [selected]="!store.filters().finish">
                   {{ 'collection.filters.any' | transloco }}
                 </option>
@@ -131,6 +154,23 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
                   <option [value]="f" [selected]="f === store.filters().finish">
                     {{ 'finish.' + f | transloco }}
                   </option>
+                }
+              </select>
+            </div>
+            <div class="gr-field">
+              <label class="gr-field__label" for="f-rarity">{{
+                'collection.filters.rarity' | transloco
+              }}</label>
+              <select
+                grTextField
+                id="f-rarity"
+                (change)="store.setRarity($any($event.target).value || null)"
+              >
+                <option value="" [selected]="!store.filters().rarity">
+                  {{ 'collection.filters.any' | transloco }}
+                </option>
+                @for (r of store.rarities(); track r) {
+                  <option [value]="r" [selected]="r === store.filters().rarity">{{ r }}</option>
                 }
               </select>
             </div>
@@ -146,13 +186,31 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
           <label class="gr-field__label" for="sort">{{
             'collection.sort.label' | transloco
           }}</label>
-          <select pbSelect id="sort" (change)="onSort($any($event.target).value)">
+          <select grTextField id="sort" (change)="onSort($any($event.target).value)">
             @for (s of sorts; track s) {
               <option [value]="s" [selected]="s === store.sort()">
                 {{ 'collection.sort.' + s | transloco }}
               </option>
             }
           </select>
+        </div>
+
+        <div
+          class="pb-view-toggle"
+          role="group"
+          [attr.aria-label]="'collection.view.label' | transloco"
+        >
+          @for (v of views; track v) {
+            <button
+              grButton
+              type="button"
+              [variant]="view() === v ? 'primary' : 'secondary'"
+              [attr.aria-pressed]="view() === v"
+              (click)="setView(v)"
+            >
+              {{ 'collection.view.' + v | transloco }}
+            </button>
+          }
         </div>
 
         @if (store.summary(); as summary) {
@@ -205,64 +263,83 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
               </div>
             </section>
           } @else {
-            <ul class="pb-owned-list" [attr.aria-busy]="store.refreshing()">
-              @for (owned of store.cards(); track owned.id) {
-                <li class="gr-card">
-                  <div class="gr-card__body pb-owned">
-                    <a [routerLink]="['/card', owned.cardId]" [attr.aria-label]="owned.cardName">
+            @if (view() === 'grid') {
+              <ul class="pb-card-grid" [attr.aria-busy]="store.refreshing()">
+                @for (owned of store.cards(); track owned.id) {
+                  <li>
+                    <a class="pb-card-grid__link" [routerLink]="['/card', owned.cardId]">
                       <pb-card-image
                         [src]="image(owned)"
                         [alt]="owned.cardName + ' ' + (owned.cardNumber ?? '')"
                       />
+                      <span class="pb-card-grid__name">{{ owned.cardName }}</span>
+                      <span class="gr-text-small gr-text-muted">
+                        ×{{ owned.quantity }} · {{ 'condition.' + owned.condition | transloco }}
+                      </span>
                     </a>
-                    <div class="gr-stack">
-                      <h2 class="gr-card__title">{{ owned.cardName }}</h2>
-                      <p class="gr-text-small gr-text-muted">
-                        {{ owned.setName }} · #{{ owned.cardNumber }}
-                      </p>
-                      <ul class="pb-owned__meta">
-                        <li class="pb-owned__qty">×{{ owned.quantity }}</li>
-                        <li>{{ 'condition.' + owned.condition | transloco }}</li>
-                        <li>{{ 'language.' + owned.language | transloco }}</li>
-                        <li>{{ 'finish.' + owned.finish | transloco }}</li>
-                      </ul>
-                      <div class="pb-owned__actions">
-                        <button
-                          grButton
-                          variant="secondary"
-                          type="button"
-                          [disabled]="!store.online()"
-                          [attr.aria-describedby]="
-                            store.online() ? null : 'collection-offline-note'
-                          "
-                          [attr.aria-label]="
-                            ('collection.edit' | transloco) + ': ' + owned.cardName
-                          "
-                          (click)="edit().openFor(owned)"
-                        >
-                          {{ 'collection.edit' | transloco }}
-                        </button>
-                        <button
-                          grButton
-                          variant="secondary"
-                          type="button"
-                          [disabled]="!store.online()"
-                          [attr.aria-describedby]="
-                            store.online() ? null : 'collection-offline-note'
-                          "
-                          [attr.aria-label]="
-                            ('collection.remove' | transloco) + ': ' + owned.cardName
-                          "
-                          (click)="remove().openFor(owned)"
-                        >
-                          {{ 'collection.remove' | transloco }}
-                        </button>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <ul class="pb-owned-list" [attr.aria-busy]="store.refreshing()">
+                @for (owned of store.cards(); track owned.id) {
+                  <li class="gr-card">
+                    <div class="gr-card__body pb-owned">
+                      <a [routerLink]="['/card', owned.cardId]" [attr.aria-label]="owned.cardName">
+                        <pb-card-image
+                          [src]="image(owned)"
+                          [alt]="owned.cardName + ' ' + (owned.cardNumber ?? '')"
+                        />
+                      </a>
+                      <div class="gr-stack">
+                        <h2 class="gr-card__title">{{ owned.cardName }}</h2>
+                        <p class="gr-text-small gr-text-muted">
+                          {{ owned.setName }} · #{{ owned.cardNumber }}
+                        </p>
+                        <ul class="pb-owned__meta">
+                          <li class="pb-owned__qty">×{{ owned.quantity }}</li>
+                          <li>{{ 'condition.' + owned.condition | transloco }}</li>
+                          <li>{{ 'language.' + owned.language | transloco }}</li>
+                          <li>{{ 'finish.' + owned.finish | transloco }}</li>
+                        </ul>
+                        <div class="pb-owned__actions">
+                          <button
+                            grButton
+                            variant="secondary"
+                            type="button"
+                            [disabled]="!store.online()"
+                            [attr.aria-describedby]="
+                              store.online() ? null : 'collection-offline-note'
+                            "
+                            [attr.aria-label]="
+                              ('collection.edit' | transloco) + ': ' + owned.cardName
+                            "
+                            (click)="edit().openFor(owned)"
+                          >
+                            {{ 'collection.edit' | transloco }}
+                          </button>
+                          <button
+                            grButton
+                            variant="secondary"
+                            type="button"
+                            [disabled]="!store.online()"
+                            [attr.aria-describedby]="
+                              store.online() ? null : 'collection-offline-note'
+                            "
+                            [attr.aria-label]="
+                              ('collection.remove' | transloco) + ': ' + owned.cardName
+                            "
+                            (click)="remove().openFor(owned)"
+                          >
+                            {{ 'collection.remove' | transloco }}
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </li>
-              }
-            </ul>
+                  </li>
+                }
+              </ul>
+            }
             @if (store.loadMoreError(); as err) {
               <p role="alert" class="gr-field__error">
                 {{ 'collection.errors.' + err.code | transloco }}
@@ -311,6 +388,9 @@ export class CollectionPage {
   protected readonly edit = viewChild.required(EditOwnedCardDialog);
   protected readonly remove = viewChild.required(RemoveOwnedCardDialog);
 
+  protected readonly views = VIEWS;
+  protected readonly view = signal<CollectionView>(readView());
+
   protected readonly placeholders = [1, 2, 3];
   protected readonly conditions = CONDITIONS;
   protected readonly languages = CARD_LANGUAGES;
@@ -337,6 +417,15 @@ export class CollectionPage {
 
   protected onFinish(value: string): void {
     void this.store.setFinish((value || null) as Finish | null);
+  }
+
+  protected setView(view: CollectionView): void {
+    this.view.set(view);
+    try {
+      localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      // Private mode: the choice just isn't remembered.
+    }
   }
 
   protected onSort(value: string): void {

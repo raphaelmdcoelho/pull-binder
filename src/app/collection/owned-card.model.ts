@@ -46,6 +46,8 @@ export interface OwnedCard {
   /** Snapshot of Catalog data, kept so the Collection can be shown without the Catalog (ADR 0003). */
   cardName: string;
   cardNumber: string | null;
+  /** Free text from the Catalog (e.g. "Rare Holo"); null when unknown, e.g. added before it was kept. */
+  rarity: string | null;
   setId: string;
   setName: string;
   /** Catalog image base URL (no size suffix), or null. */
@@ -71,6 +73,7 @@ export interface CollectionFilters {
   condition: Condition | null;
   language: CardLanguage | null;
   finish: Finish | null;
+  rarity: string | null;
 }
 
 export interface CollectionQuery extends CollectionFilters {
@@ -83,6 +86,7 @@ export const NO_FILTERS: CollectionFilters = {
   condition: null,
   language: null,
   finish: null,
+  rarity: null,
 };
 
 export function hasActiveFilters(filters: CollectionFilters): boolean {
@@ -91,14 +95,19 @@ export function hasActiveFilters(filters: CollectionFilters): boolean {
     filters.setId !== null ||
     filters.condition !== null ||
     filters.language !== null ||
-    filters.finish !== null
+    filters.finish !== null ||
+    filters.rarity !== null
   );
 }
 
 export function activeFilterCount(filters: CollectionFilters): number {
-  return [filters.setId, filters.condition, filters.language, filters.finish].filter(
-    (v) => v !== null,
-  ).length;
+  return [
+    filters.setId,
+    filters.condition,
+    filters.language,
+    filters.finish,
+    filters.rarity,
+  ].filter((v) => v !== null).length;
 }
 
 export interface CollectionPage {
@@ -120,11 +129,12 @@ export interface SetOption {
 export interface OwnedCardUpdate {
   quantity?: number;
   condition?: Condition;
+  language?: CardLanguage;
 }
 
 export interface UpdateResult {
   /** The Owned card as it is now; after a merge, the one the copies were added to. */
   card: OwnedCard;
-  /** True when the new Condition matched another Owned card and the two were combined. */
+  /** True when the new Condition or Language matched another Owned card and the two were combined. */
   merged: boolean;
 }

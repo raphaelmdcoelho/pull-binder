@@ -4,10 +4,12 @@ import {
   Component,
   computed,
   inject,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
 import { GR_DIALOG, GrButton, GrDialog } from '@grass-ds/angular';
+import { GrTextField } from '@grass-ds/angular/text-field';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Card, Finish } from '../../../catalog/card.model';
 import { CatalogService, toCatalogLang } from '../../../catalog/catalog.service';
@@ -23,7 +25,6 @@ import {
 import { OwnedCardsError, OwnedCardsRepository } from '../../../collection/owned-cards.repository';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { QuantityStepper } from '../../../shared/ui/quantity-stepper/quantity-stepper';
-import { PbSelect } from '../../../shared/ui/select/select';
 import { Spinner } from '../../../shared/ui/spinner/spinner';
 import { StatusService } from '../../../shared/ui/status-region/status.service';
 
@@ -35,7 +36,7 @@ type Phase = 'loading' | 'ready' | 'load-error';
  */
 @Component({
   selector: 'pb-add-owned-card-dialog',
-  imports: [GR_DIALOG, GrButton, TranslocoPipe, PbSelect, QuantityStepper, Spinner],
+  imports: [GR_DIALOG, GrButton, TranslocoPipe, GrTextField, QuantityStepper, Spinner],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gr-dialog size="sm" [(open)]="isOpen" [label]="'add.title' | transloco">
@@ -74,7 +75,7 @@ type Phase = 'loading' | 'ready' | 'load-error';
                       'add.condition' | transloco
                     }}</label>
                     <select
-                      pbSelect
+                      grTextField
                       id="add-condition"
                       (change)="condition.set($any($event.target).value)"
                     >
@@ -94,7 +95,7 @@ type Phase = 'loading' | 'ready' | 'load-error';
                       {{ 'add.languageHint' | transloco }}
                     </p>
                     <select
-                      pbSelect
+                      grTextField
                       id="add-language"
                       aria-describedby="add-language-hint"
                       (change)="language.set($any($event.target).value)"
@@ -112,7 +113,7 @@ type Phase = 'loading' | 'ready' | 'load-error';
                       'add.finish' | transloco
                     }}</label>
                     <select
-                      pbSelect
+                      grTextField
                       id="add-finish"
                       (change)="finish.set($any($event.target).value)"
                     >
@@ -161,6 +162,9 @@ export class AddOwnedCardDialog {
   private readonly collection = inject(CollectionStore);
   private readonly language$ = inject(LanguageService);
   private readonly status = inject(StatusService);
+
+  /** Fires after a copy was saved. */
+  readonly added = output<void>();
   private readonly transloco = inject(TranslocoService);
 
   protected readonly conditions = CONDITIONS;
@@ -226,6 +230,7 @@ export class AddOwnedCardDialog {
         quantity: this.quantity(),
       });
       this.collection.markStale();
+      this.added.emit();
       this.status.announce(
         this.transloco.translate('add.added', {
           count: this.quantity(),

@@ -184,4 +184,16 @@ describe('CollectionPage', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('Remove from collection?');
   });
+
+  it('switches between the list and the grid and remembers the choice', async () => {
+    const fake = new FakeOwnedCards();
+    fake.rows = [owned];
+    const { el, settle, button } = await setup(fake);
+    expect(el.querySelector('.pb-owned-list')).toBeTruthy();
+    button('Grid')!.click();
+    await settle();
+    expect(el.querySelector('.pb-card-grid a[href="/card/base1-4"]')).toBeTruthy();
+    expect(el.querySelector('.pb-owned-list')).toBeNull();
+    expect(localStorage.getItem('pb.collection.view')).toBe('grid');
+  });
 });

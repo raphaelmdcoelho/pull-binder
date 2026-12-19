@@ -35,6 +35,7 @@ function toCard(row: Row) {
     quantity: row['quantity'],
     cardName: row['card_name'],
     cardNumber: row['card_number'],
+    rarity: row['rarity'],
     setId: row['set_id'],
     setName: row['set_name'],
     imageBase: row['image_url'],
@@ -72,6 +73,7 @@ export function addCard(db: DatabaseSync, sub: string, body: Record<string, unkn
   const snapshot = [
     card['name'],
     optionalText(card['number']),
+    optionalText(card['rarity']),
     card['setId'],
     card['setName'],
     optionalText(card['imageBase']),
@@ -87,13 +89,13 @@ export function addCard(db: DatabaseSync, sub: string, body: Record<string, unkn
     if (found) {
       if (found.quantity + quantity > MAX_QUANTITY) throw new CardsError('quantity-limit');
       db.prepare(
-        `update owned_cards set quantity = ?, card_name = ?, card_number = ?, set_id = ?, set_name = ?,
+        `update owned_cards set quantity = ?, card_name = ?, card_number = ?, rarity = ?, set_id = ?, set_name = ?,
            image_url = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') where id = ?`,
       ).run(found.quantity + quantity, ...(snapshot as string[]), id);
     } else {
       db.prepare(
         `insert into owned_cards (id, user_sub, card_id, language, condition, finish, quantity,
-           card_name, card_number, set_id, set_name, image_url) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           card_name, card_number, rarity, set_id, set_name, image_url) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(id, ...(key as string[]), quantity, ...(snapshot as string[]));
     }
     return toCard(db.prepare('select * from owned_cards where id = ?').get(id) as Row);
@@ -121,6 +123,7 @@ function filters(sub: string, q: URLSearchParams): { where: string; args: string
     ['condition', 'condition'],
     ['language', 'language'],
     ['finish', 'finish'],
+    ['rarity', 'rarity'],
   ] as const) {
     const value = q.get(param);
     if (value) {
@@ -161,16 +164,26 @@ export function listSets(db: DatabaseSync, sub: string) {
     .all(sub);
 }
 
+export function listRarities(db: DatabaseSync, sub: string): string[] {
+  return db
+    .prepare(
+      'select distinct rarity from owned_cards where user_sub = ? and rarity is not null order by rarity collate nocase',
+    )
+    .all(sub)
+    .map((r) => r['rarity'] as string);
+}
+
 export function updateCard(
   db: DatabaseSync,
   sub: string,
   id: string,
   body: Record<string, unknown>,
 ) {
-  const { quantity, condition } = body;
+  const { quantity, condition, language } = body;
   if (
     (quantity !== undefined && !isQuantity(quantity)) ||
-    (condition !== undefined && !CONDITIONS.includes(condition as string))
+    (condition !== undefined && !CONDITIONS.includes(condition as string)) ||
+    (language !== undefined && (typeof language !== 'string' || !LANGUAGE.test(language)))
   ) {
     throw new CardsError('bad-request');
   }
@@ -181,17 +194,19 @@ export function updateCard(
     if (!row) throw new CardsError('not-found');
     const next = (quantity as number | undefined) ?? (row['quantity'] as number);
     const touch = "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+    const nextCondition = (condition as string | undefined) ?? (row['condition'] as string);
+    const nextLanguage = (language as string | undefined) ?? (row['language'] as string);
     const twin =
-      condition && condition !== row['condition']
+      nextCondition !== row['condition'] || nextLanguage !== row['language']
         ? (db
             .prepare(
               'select * from owned_cards where user_sub = ? and card_id = ? and language = ? and finish = ? and condition = ?',
             )
-            .get(sub, row['card_id'], row['language'], row['finish'], condition as string) as
+            .get(sub, row['card_id'], nextLanguage, row['finish'], nextCondition) as
             Row | undefined)
         : undefined;
     if (twin) {
-      // The new Condition already exists for this card, Language and Finish: add the copies there.
+      // The new Condition and Language already exist for this card and Finish: add the copies there.
       const total = (twin['quantity'] as number) + next;
       if (total > MAX_QUANTITY) throw new CardsError('quantity-limit');
       db.prepare(`update owned_cards set quantity = ?, ${touch} where id = ?`).run(
@@ -202,11 +217,9 @@ export function updateCard(
       const merged = db.prepare('select * from owned_cards where id = ?').get(twin['id']) as Row;
       return { card: toCard(merged), merged: true };
     }
-    db.prepare(`update owned_cards set quantity = ?, condition = ?, ${touch} where id = ?`).run(
-      next,
-      (condition as string | undefined) ?? (row['condition'] as string),
-      id,
-    );
+    db.prepare(
+      `update owned_cards set quantity = ?, condition = ?, language = ?, ${touch} where id = ?`,
+    ).run(next, nextCondition, nextLanguage, id);
     return {
       card: toCard(db.prepare('select * from owned_cards where id = ?').get(id) as Row),
       merged: false,

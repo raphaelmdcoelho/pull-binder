@@ -54,8 +54,14 @@
     "filters": {
       "title": "Filtros",
       "set": "Expansão",
+      "rarity": "Raridade",
       "any": "Qualquer",
       "clear": "Limpar filtros"
+    },
+    "view": {
+      "label": "Visualização",
+      "list": "Lista",
+      "grid": "Grade"
     },
     "sort": {
       "label": "Ordenar por",
@@ -101,7 +107,11 @@
     }
   },
   "card": {
+    "owned": "Suas cópias",
+    "zoom": "Ampliar {{name}}",
+    "zoomClose": "Fechar",
     "back": "Voltar à busca",
+    "information": "Informações da carta",
     "set": "Expansão",
     "rarity": "Raridade",
     "finishes": "Acabamentos",
@@ -167,7 +177,7 @@
   },
   "edit": {
     "title": "Editar carta",
-    "conditionHint": "Se você já tem esta carta nessa condição, as cópias são somadas.",
+    "conditionHint": "Se você já tem esta carta nessa condição e idioma, as cópias são somadas.",
     "save": "Salvar",
     "saving": "Salvando",
     "saved": "{{name}} atualizada. Agora você tem {{total}}.",

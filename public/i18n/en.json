@@ -54,8 +54,14 @@
     "filters": {
       "title": "Filters",
       "set": "Set",
+      "rarity": "Rarity",
       "any": "Any",
       "clear": "Clear filters"
+    },
+    "view": {
+      "label": "View",
+      "list": "List",
+      "grid": "Grid"
     },
     "sort": {
       "label": "Sort by",
@@ -101,7 +107,11 @@
     }
   },
   "card": {
+    "owned": "Your copies",
+    "zoom": "Zoom in on {{name}}",
+    "zoomClose": "Close",
     "back": "Back to search",
+    "information": "Card information",
     "set": "Set",
     "rarity": "Rarity",
     "finishes": "Finishes",
@@ -167,7 +177,7 @@
   },
   "edit": {
     "title": "Edit card",
-    "conditionHint": "If you already own this card in that condition, the copies are combined.",
+    "conditionHint": "If you already own this card in that condition and language, the copies are combined.",
     "save": "Save",
     "saving": "Saving",
     "saved": "Updated {{name}}. You now have {{total}}.",
