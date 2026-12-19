@@ -54,6 +54,7 @@
     "filters": {
       "title": "Filtros",
       "set": "Expansão",
+      "rarity": "Raridade",
       "any": "Qualquer",
       "clear": "Limpar filtros"
     },

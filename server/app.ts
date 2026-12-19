@@ -8,6 +8,7 @@ import {
   addCard,
   CardsError,
   listCards,
+  listRarities,
   listSets,
   removeCard,
   summarizeCards,
@@ -203,6 +204,8 @@ export function createApp(options: AppOptions): RequestListener {
       }
       if (pathname === '/api/owned-cards/sets' && method === 'GET')
         return json(res, 200, listSets(db, user.id));
+      if (pathname === '/api/owned-cards/rarities' && method === 'GET')
+        return json(res, 200, listRarities(db, user.id));
       const one = /^\/api\/owned-cards\/([\w-]+)$/.exec(pathname);
       if (one && method === 'PATCH')
         return json(res, 200, updateCard(db, user.id, one[1], await readJson(req)));

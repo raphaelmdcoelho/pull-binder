@@ -24,6 +24,7 @@ export class HttpOwnedCardsRepository extends OwnedCardsRepository {
       id: card.id,
       name: card.name,
       number: card.number,
+      rarity: card.rarity,
       setId: card.setId,
       setName: card.setName,
       imageBase: card.imageBase,
@@ -47,6 +48,10 @@ export class HttpOwnedCardsRepository extends OwnedCardsRepository {
 
   listSets(): Promise<SetOption[]> {
     return this.request('GET', '/api/owned-cards/sets');
+  }
+
+  listRarities(): Promise<string[]> {
+    return this.request('GET', '/api/owned-cards/rarities');
   }
 
   update(id: string, patch: OwnedCardUpdate): Promise<UpdateResult> {
@@ -85,7 +90,7 @@ async function errorCode(response: Response): Promise<OwnedCardsErrorCode> {
 function params(query: CollectionQuery, page?: { offset: number; limit: number }): string {
   const search = new URLSearchParams({ sort: query.sort });
   if (query.text.trim()) search.set('text', query.text.trim());
-  for (const key of ['setId', 'condition', 'language', 'finish'] as const) {
+  for (const key of ['setId', 'condition', 'language', 'finish', 'rarity'] as const) {
     if (query[key]) search.set(key, query[key]);
   }
   if (page) {

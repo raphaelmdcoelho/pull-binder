@@ -28,6 +28,7 @@ const cards = [
     quantity: 2,
     language: 'pt',
     finish: 'normal',
+    rarity: 'Common',
     updatedAt: '2026-01-01',
   }),
 ];
@@ -54,6 +55,7 @@ describe('applyCollectionQuery', () => {
     expect(ids(applyCollectionQuery(cards, q({ setId: 'base1', language: 'pt' })))).toEqual(['3']);
     expect(ids(applyCollectionQuery(cards, q({ condition: 'damaged' })))).toEqual(['2']);
     expect(ids(applyCollectionQuery(cards, q({ finish: 'normal' })))).toEqual(['3']);
+    expect(ids(applyCollectionQuery(cards, q({ rarity: 'Common' })))).toEqual(['3']);
   });
 
   it('summarises entries and copies', () => {

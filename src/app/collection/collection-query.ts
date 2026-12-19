@@ -16,7 +16,8 @@ export function applyCollectionQuery(
       (!query.setId || card.setId === query.setId) &&
       (!query.condition || card.condition === query.condition) &&
       (!query.language || card.language === query.language) &&
-      (!query.finish || card.finish === query.finish),
+      (!query.finish || card.finish === query.finish) &&
+      (!query.rarity || card.rarity === query.rarity),
   );
   return matching.sort(comparator(query.sort));
 }

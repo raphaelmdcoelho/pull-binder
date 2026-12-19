@@ -47,6 +47,8 @@ const MIGRATIONS = [
   create index owned_cards_user_set_idx on owned_cards (user_sub, set_id);
   create index owned_cards_user_updated_idx on owned_cards (user_sub, updated_at desc);
   `,
+  // Rarity snapshot (ADR 0003); null for cards added before this, until the backfill script runs.
+  `alter table owned_cards add column rarity text;`,
 ];
 
 export function openDb(path: string): DatabaseSync {

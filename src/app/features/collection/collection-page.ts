@@ -134,6 +134,23 @@ const FINISHES: readonly Finish[] = ['normal', 'holo', 'reverse_holo', 'other'];
                 }
               </select>
             </div>
+            <div class="gr-field">
+              <label class="gr-field__label" for="f-rarity">{{
+                'collection.filters.rarity' | transloco
+              }}</label>
+              <select
+                pbSelect
+                id="f-rarity"
+                (change)="store.setRarity($any($event.target).value || null)"
+              >
+                <option value="" [selected]="!store.filters().rarity">
+                  {{ 'collection.filters.any' | transloco }}
+                </option>
+                @for (r of store.rarities(); track r) {
+                  <option [value]="r" [selected]="r === store.filters().rarity">{{ r }}</option>
+                }
+              </select>
+            </div>
           </div>
           @if (store.filtersActive()) {
             <button grButton variant="secondary" type="button" (click)="store.clearFilters()">

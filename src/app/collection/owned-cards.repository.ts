@@ -38,6 +38,8 @@ export abstract class OwnedCardsRepository {
   abstract summarize(query: CollectionQuery): Promise<CollectionSummary>;
   /** Every set the user owns a card from, for the set filter. */
   abstract listSets(): Promise<SetOption[]>;
+  /** Every rarity among the user's cards, for the rarity filter. */
+  abstract listRarities(): Promise<string[]>;
   /**
    * Changes quantity and/or Condition. A Condition that matches another Owned card of the same
    * card, Language and Finish merges the two (the copies are added together).
