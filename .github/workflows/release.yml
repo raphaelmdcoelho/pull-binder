@@ -111,6 +111,8 @@ jobs:
           KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
           PORT: ${{ secrets.VPS_PORT }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           install -m 700 -d ~/.ssh
@@ -119,7 +121,19 @@ jobs:
           OPTS="-i $HOME/.ssh/id -p $PORT"
           # .env (the secrets) lives only on the VPS and is never overwritten.
           scp -i ~/.ssh/id -P "$PORT" docker-compose.yml "$TARGET:/opt/pull-binder/docker-compose.yml"
-          ssh $OPTS "$TARGET" 'cd /opt/pull-binder && test -f .env && docker compose pull && docker compose up -d'
+          # The pull must not depend on whatever `docker login` the VPS happens to hold: an expired one
+          # makes ghcr.io answer "denied" even for a public image. Log in with this run's own short-lived
+          # token (sent on stdin, not in argv), pull, and always log out so no credential stays behind.
+          ssh $OPTS "$TARGET" 'bash -s' <<EOF
+          set -e
+          cd /opt/pull-binder
+          test -f .env
+          docker logout ghcr.io || true
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker compose pull
+          docker compose up -d
+          EOF
           # Fail the job if the new container does not come up healthy.
           ssh $OPTS "$TARGET" 'cd /opt/pull-binder && for i in $(seq 1 20); do
             [ "$(docker inspect -f {{.State.Health.Status}} "$(docker compose ps -q pull-binder)")" = healthy ] && exit 0; sleep 3; done; docker compose logs --tail 40; exit 1'
