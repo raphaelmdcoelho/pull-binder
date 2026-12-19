@@ -224,8 +224,12 @@
     place-items: center;
     inline-size: 100%;
     block-size: 100%;
+    box-sizing: border-box;
+    padding: var(--gr-space-2);
+    text-align: center;
+    overflow-wrap: anywhere;
     color: var(--gr-color-text-muted);
-    font-size: var(--gr-text-size-heading-2);
+    font-size: var(--gr-text-size-small);
   }
 
   /* Card detail: small card that tilts toward the pointer */

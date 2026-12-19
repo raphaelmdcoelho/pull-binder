@@ -30,6 +30,7 @@ describe('CardImage', () => {
     const { el } = make(null);
     expect(el.querySelector('img')).toBeNull();
     expect(el.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Pikachu 5');
+    expect(el.querySelector('[role="img"]')?.textContent?.trim()).toBe('Pikachu 5');
   });
 
   it('falls back when the image fails to load', () => {
