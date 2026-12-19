@@ -5,7 +5,11 @@ import { Card } from '../../catalog/card.model';
 import { CatalogError } from '../../catalog/catalog.service';
 import { LanguageService } from '../../core/i18n/language.service';
 import { FakeCatalog, provideFakeCatalog } from '../../../testing/fake-catalog';
-import { FakeOwnedCards, provideFakeOwnedCards } from '../../../testing/fake-owned-cards';
+import {
+  FakeOwnedCards,
+  ownedCard,
+  provideFakeOwnedCards,
+} from '../../../testing/fake-owned-cards';
 import { polyfillDialog } from '../../../testing/dialog-polyfill';
 import { provideTestI18n } from '../../../testing/transloco';
 import { CardDetailPage } from './card-detail-page';
@@ -24,7 +28,7 @@ const card: Card = {
   lang: 'en',
 };
 
-async function setup(fake: FakeCatalog) {
+async function setup(fake: FakeCatalog, owned = new FakeOwnedCards()) {
   polyfillDialog();
   localStorage.clear();
   TestBed.configureTestingModule({
@@ -33,7 +37,7 @@ async function setup(fake: FakeCatalog) {
       provideRouter([]),
       provideTestI18n(),
       provideFakeCatalog(fake),
-      provideFakeOwnedCards(new FakeOwnedCards()),
+      provideFakeOwnedCards(owned),
     ],
   });
   await TestBed.inject(LanguageService).set('en');
@@ -68,6 +72,19 @@ describe('CardDetailPage', () => {
     expect(el.querySelector('dialog .pb-zoom__img')?.getAttribute('src')).toBe(
       'https://img.test/base1-4/high.webp',
     );
+  });
+
+  it("lists the user's copies with language and condition", async () => {
+    const fake = new FakeCatalog();
+    fake.getCardImpl = async () => card;
+    const owned = new FakeOwnedCards();
+    owned.rows = [ownedCard({ quantity: 2, language: 'ja', condition: 'lightly_played' })];
+    const el = await setup(fake, owned);
+    await new Promise((r) => setTimeout(r));
+    TestBed.inject(ApplicationRef).tick();
+    const text = el.querySelector('li')?.textContent?.replace(/\s+/g, ' ');
+    expect(text).toContain('2×');
+    expect(text).toContain('Lightly Played');
   });
 
   it('shows a translated error', async () => {

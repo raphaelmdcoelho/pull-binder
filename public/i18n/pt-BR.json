@@ -101,6 +101,7 @@
     }
   },
   "card": {
+    "owned": "Suas cópias",
     "zoom": "Ampliar {{name}}",
     "zoomClose": "Fechar",
     "back": "Voltar à busca",

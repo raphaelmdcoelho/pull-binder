@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   input,
@@ -14,6 +15,7 @@ import { Card, cardImageUrl } from '../../catalog/card.model';
 import { CatalogError, CatalogService, toCatalogLang } from '../../catalog/catalog.service';
 import { ConnectivityService } from '../../core/pwa/connectivity.service';
 import { LanguageService } from '../../core/i18n/language.service';
+import { CollectionStore } from '../../collection/collection.store';
 import { CardImage } from '../../shared/ui/card-image/card-image';
 import { Spinner } from '../../shared/ui/spinner/spinner';
 import { AddOwnedCardDialog } from '../collection/add/add-owned-card-dialog';
@@ -81,6 +83,18 @@ import { AddOwnedCardDialog } from '../collection/add/add-owned-card-dialog';
                 </dd>
               </div>
             </dl>
+            @if (owned().length) {
+              <h2>{{ 'card.owned' | transloco }}</h2>
+              <ul class="gr-stack">
+                @for (o of owned(); track o.id) {
+                  <li>
+                    {{ o.quantity }}× · {{ 'language.' + o.language | transloco }} ·
+                    {{ 'condition.' + o.condition | transloco }} ·
+                    {{ 'finish.' + o.finish | transloco }}
+                  </li>
+                }
+              </ul>
+            }
           </section>
         </div>
       } @else {
@@ -101,11 +115,12 @@ import { AddOwnedCardDialog } from '../collection/add/add-owned-card-dialog';
         }
       </gr-dialog>
     }
-    <pb-add-owned-card-dialog />
+    <pb-add-owned-card-dialog (added)="collection.reload()" />
   `,
 })
 export class CardDetailPage {
   protected readonly connectivity = inject(ConnectivityService);
+  protected readonly collection = inject(CollectionStore);
   private readonly catalog = inject(CatalogService);
   private readonly language = inject(LanguageService);
 
@@ -116,6 +131,10 @@ export class CardDetailPage {
   protected readonly card = signal<Card | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly zoomed = signal(false);
+  /** The user's copies of this card; only what the paged Collection has loaded so far. */
+  protected readonly owned = computed(() =>
+    this.collection.cards().filter((o) => o.cardId === this.card()?.id),
+  );
   protected readonly image = (card: Card) => cardImageUrl(card, 'high');
 
   /** "048/084" when the set total is known, else just the number. */
@@ -139,6 +158,7 @@ export class CardDetailPage {
   }
 
   constructor() {
+    void this.collection.ensureLoaded();
     effect(() => {
       const id = this.id();
       const lang = toCatalogLang(this.language.current());

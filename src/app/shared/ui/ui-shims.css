@@ -306,6 +306,8 @@
     border: 0;
     background: none;
     cursor: zoom-in;
+    /* perspective only reaches direct children, and the card image is now inside this button */
+    perspective: 700px;
   }
   .pb-zoom {
     display: grid;
