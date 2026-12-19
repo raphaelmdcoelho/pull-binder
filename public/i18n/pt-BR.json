@@ -101,6 +101,8 @@
     }
   },
   "card": {
+    "zoom": "Ampliar {{name}}",
+    "zoomClose": "Fechar",
     "back": "Voltar à busca",
     "information": "Informações da carta",
     "set": "Expansão",

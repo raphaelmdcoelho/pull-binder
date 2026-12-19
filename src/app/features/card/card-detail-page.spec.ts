@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Card } from '../../catalog/card.model';
@@ -5,6 +6,7 @@ import { CatalogError } from '../../catalog/catalog.service';
 import { LanguageService } from '../../core/i18n/language.service';
 import { FakeCatalog, provideFakeCatalog } from '../../../testing/fake-catalog';
 import { FakeOwnedCards, provideFakeOwnedCards } from '../../../testing/fake-owned-cards';
+import { polyfillDialog } from '../../../testing/dialog-polyfill';
 import { provideTestI18n } from '../../../testing/transloco';
 import { CardDetailPage } from './card-detail-page';
 
@@ -23,6 +25,7 @@ const card: Card = {
 };
 
 async function setup(fake: FakeCatalog) {
+  polyfillDialog();
   localStorage.clear();
   TestBed.configureTestingModule({
     imports: [CardDetailPage],
@@ -54,6 +57,17 @@ describe('CardDetailPage', () => {
     expect(el.textContent).toContain('Base Set');
     expect(el.textContent?.replace(/\s+/g, ' ')).toContain('Holo, Other');
     expect(el.querySelector('img')?.getAttribute('src')).toBe('https://img.test/base1-4/high.webp');
+  });
+
+  it('opens the card image full size when clicked', async () => {
+    const fake = new FakeCatalog();
+    fake.getCardImpl = async () => card;
+    const el = await setup(fake);
+    el.querySelector<HTMLButtonElement>('.pb-tilt__zoom')!.click();
+    TestBed.inject(ApplicationRef).tick();
+    expect(el.querySelector('dialog .pb-zoom__img')?.getAttribute('src')).toBe(
+      'https://img.test/base1-4/high.webp',
+    );
   });
 
   it('shows a translated error', async () => {

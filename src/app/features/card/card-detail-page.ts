@@ -8,7 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { GrButton } from '@grass-ds/angular';
+import { GR_DIALOG, GrButton } from '@grass-ds/angular';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Card, cardImageUrl } from '../../catalog/card.model';
 import { CatalogError, CatalogService, toCatalogLang } from '../../catalog/catalog.service';
@@ -20,7 +20,7 @@ import { AddOwnedCardDialog } from '../collection/add/add-owned-card-dialog';
 
 @Component({
   selector: 'pb-card-detail-page',
-  imports: [TranslocoPipe, RouterLink, GrButton, CardImage, Spinner, AddOwnedCardDialog],
+  imports: [TranslocoPipe, RouterLink, GR_DIALOG, GrButton, CardImage, Spinner, AddOwnedCardDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="gr-stack">
@@ -35,7 +35,14 @@ import { AddOwnedCardDialog } from '../collection/add/add-owned-card-dialog';
         <div class="pb-card-detail">
           <div class="pb-card-detail__media">
             <div class="pb-tilt" (pointermove)="tilt($event)" (pointerleave)="untilt($event)">
-              <pb-card-image [src]="image(c)" [alt]="c.name + ' ' + c.number" [eager]="true" />
+              <button
+                type="button"
+                class="pb-tilt__zoom"
+                [attr.aria-label]="'card.zoom' | transloco: { name: c.name }"
+                (click)="zoomed.set(true)"
+              >
+                <pb-card-image [src]="image(c)" [alt]="c.name + ' ' + c.number" [eager]="true" />
+              </button>
             </div>
             <button
               grButton
@@ -80,6 +87,20 @@ import { AddOwnedCardDialog } from '../collection/add/add-owned-card-dialog';
         <pb-spinner [label]="'search.loading' | transloco" />
       }
     </div>
+    @if (card(); as c) {
+      <gr-dialog size="md" [(open)]="zoomed" [label]="c.name">
+        @if (zoomed()) {
+          <div grDialogBody class="pb-zoom">
+            <img class="pb-zoom__img" [src]="image(c)" [alt]="c.name + ' ' + c.number" />
+          </div>
+          <div grDialogFooter>
+            <button grButton variant="secondary" type="button" (click)="zoomed.set(false)">
+              {{ 'card.zoomClose' | transloco }}
+            </button>
+          </div>
+        }
+      </gr-dialog>
+    }
     <pb-add-owned-card-dialog />
   `,
 })
@@ -94,6 +115,7 @@ export class CardDetailPage {
 
   protected readonly card = signal<Card | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly zoomed = signal(false);
   protected readonly image = (card: Card) => cardImageUrl(card, 'high');
 
   /** "048/084" when the set total is known, else just the number. */
